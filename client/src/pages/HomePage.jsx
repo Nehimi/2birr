@@ -23,7 +23,7 @@ export default function HomePage() {
   return (
     <div className="page">
       {/* Hero Section */}
-      <section className="hero" style={{ padding: "36px 28px", gap: "16px" }}>
+      <section className="hero" style={{ background: "linear-gradient(135deg, #033b2e 0%, #01241c 100%)", padding: "36px 28px", gap: "16px" }}>
         <div className="row" style={{ gap: "8px" }}>
           <span className="badge badge-published">
             <Zap size={12} style={{ marginRight: 4 }} /> 2 ETB Per Ticket

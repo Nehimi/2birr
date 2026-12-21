@@ -1,12 +1,12 @@
 :root {
-  --bg: #0b1215;
-  --surface: #121e23;
-  --surface-2: #192930;
-  --border: #253b44;
+  --bg: #01241c;
+  --surface: #033b2e;
+  --surface-2: #054e3d;
+  --border: #0f6c56;
   --text: #f1f5f9;
   --muted: #94a3b8;
-  --primary: #10b981;
-  --primary-hover: #059669;
+  --primary: #22c55e;
+  --primary-hover: #16a34a;
   --gold: #f59e0b;
   --danger: #ef4444;
   --warning: #eab308;
@@ -20,7 +20,7 @@
 }
 
 body {
-  font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Noto Sans Ethiopic', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
   background: var(--bg);
   color: var(--text);
   line-height: 1.5;
