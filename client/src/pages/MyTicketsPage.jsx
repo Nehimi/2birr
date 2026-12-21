@@ -17,14 +17,14 @@ export default function MyTicketsPage() {
   return (
     <div className="page">
       <div className="card">
-        <h2>My Tickets</h2>
+        <h2>የእኔ ቲኬቶች</h2>
         {loading ? (
-          <p className="muted">Loading your tickets...</p>
+          <p className="muted">ቲኬቶችዎን በመጫን ላይ...</p>
         ) : tickets.length === 0 ? (
           <p className="muted">
-            You haven't bought any tickets yet.{" "}
+            እስካሁን ምንም ቲኬት አልገዙም።{" "}
             <Link to="/" style={{ color: "var(--primary)", textDecoration: "underline" }}>
-              Browse open draws
+              ክፍት መደቦችን ይመልከቱ
             </Link>
           </p>
         ) : (
@@ -36,17 +36,17 @@ export default function MyTicketsPage() {
             >
               <div>
                 <div>
-                  <strong>{t.draw?.title || "Draw"}</strong> — Number{" "}
+                  <strong>{t.draw?.title || "ዕድል"}</strong> — ቁጥር{" "}
                   <strong style={{ color: "var(--gold)" }}>#{t.selectedNumber}</strong>
                 </div>
                 <div className="muted" style={{ fontSize: "0.82rem" }}>
-                  Code: {t.ticketCode} • Paid: {t.pricePaid} ETB •{" "}
+                  መለያ: {t.ticketCode} • የተከፈለ: {t.pricePaid} ብር •{" "}
                   {new Date(t.createdAt).toLocaleString()}
                 </div>
                 {t.draw?.status === "PUBLISHED" && (
                   <div className="muted" style={{ fontSize: "0.82rem" }}>
-                    Winning Number: #{t.draw.winningNumber}
-                    {t.status === "WON" && ` • Won ${t.prizeWon} ETB!`}
+                    አሸናፊ ቁጥር: #{t.draw.winningNumber}
+                    {t.status === "WON" && ` • ${t.prizeWon} ብር አሸንፈዋል!`}
                   </div>
                 )}
               </div>

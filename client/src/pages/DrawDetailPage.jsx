@@ -34,7 +34,7 @@ export default function DrawDetailPage() {
   if (loading) {
     return (
       <div className="page">
-        <div className="card">Loading draw...</div>
+        <div className="card">መደቡን በመጫን ላይ...</div>
       </div>
     );
   }
@@ -42,7 +42,7 @@ export default function DrawDetailPage() {
   if (!draw) {
     return (
       <div className="page">
-        <div className="alert alert-error">{error || "Draw not found."}</div>
+        <div className="alert alert-error">{error || "መደቡ አልተገኘም።"}</div>
       </div>
     );
   }
@@ -92,32 +92,32 @@ export default function DrawDetailPage() {
         {draw.description && <p className="muted">{draw.description}</p>}
         <div className="row-between" style={{ fontSize: "0.95rem" }}>
           <span>
-            Ticket Price: <strong style={{ color: "var(--primary)" }}>{draw.ticketPrice} ETB</strong>
+            የቲኬት ዋጋ: <strong style={{ color: "var(--primary)" }}>{draw.ticketPrice} ብር</strong>
           </span>
           <span>
-            Prize: <strong style={{ color: "var(--gold)" }}>{draw.prizeAmount} ETB</strong>
+            ሽልማት: <strong style={{ color: "var(--gold)" }}>{draw.prizeAmount} ብር</strong>
           </span>
           <span>
-            Sold: <strong>{draw.ticketsSold}/{draw.maxTickets}</strong>
+            የተሸጠው: <strong>{draw.ticketsSold}/{draw.maxTickets}</strong>
           </span>
         </div>
         <p className="muted" style={{ fontSize: "0.85rem" }}>
-          Closes at: {new Date(draw.closesAt).toLocaleString()}
+          የሚዘጋበት ሰዓት: {new Date(draw.closesAt).toLocaleString()}
         </p>
 
         {draw.status === "PUBLISHED" && (
           <div className="alert alert-success">
-            Winning Number: <strong>#{draw.winningNumber}</strong>
+            አሸናፊ ቁጥር: <strong>#{draw.winningNumber}</strong>
           </div>
         )}
       </div>
 
       {purchasedTicket && (
         <div className="alert alert-success">
-          Ticket confirmed! Code: <strong>{purchasedTicket.ticketCode}</strong> — Number{" "}
-          <strong>#{purchasedTicket.selectedNumber}</strong> ({purchasedTicket.pricePaid} ETB).{" "}
+          ቲኬቱ ተሳክቷል! መለያ: <strong>{purchasedTicket.ticketCode}</strong> — ቁጥር{" "}
+          <strong>#{purchasedTicket.selectedNumber}</strong> ({purchasedTicket.pricePaid} ብር).{" "}
           <Link to="/tickets" style={{ textDecoration: "underline" }}>
-            View My Tickets
+            የእኔን ቲኬቶች ይመልከቱ
           </Link>
         </div>
       )}
@@ -126,33 +126,33 @@ export default function DrawDetailPage() {
 
       {!user ? (
         <div className="card">
-          <p>Sign in or create an account to buy a 2 Birr ticket.</p>
+          <p>ቲኬት ለመግዛት ግባ (Sign In) ወይም አካውንት ይፍጠሩ።</p>
           <Link to="/auth" className="btn btn-primary">
-            Sign In / Register
+            ግባ / ይመዝገቡ
           </Link>
         </div>
       ) : insufficient ? (
         <div className="card">
           <div className="alert alert-info">
-            Your wallet balance is <strong>{user.walletBalance} ETB</strong>. You need at least{" "}
-            <strong>{draw.ticketPrice} ETB</strong> to buy a ticket.
+            የኪስ ቦርሳ ቀሪ ሂሳብዎ <strong>{user.walletBalance} ብር</strong> ነው። ቲኬት ለመግዛት ቢያንስ{" "}
+            <strong>{draw.ticketPrice} ብር</strong> ያስፈልጋል።
           </div>
           <Link to="/wallet" className="btn btn-gold">
-            <Wallet size={16} /> Top Up Wallet via Screenshot
+            <Wallet size={16} /> በቅጽበታዊ ገጽ እይታ የኪስ ቦርሳ ይሙሉ
           </Link>
         </div>
       ) : null}
 
       <div className="card">
         <div className="row-between">
-          <h3>Pick Your Lucky Number ({draw.minNumber}–{draw.maxNumber})</h3>
+          <h3>ዕድለኛ ቁጥር ይምረጡ ({draw.minNumber}–{draw.maxNumber})</h3>
           <button
             type="button"
             className="btn btn-secondary btn-sm"
             onClick={handleQuickPick}
             disabled={isClosed || availableNumbers.length === 0}
           >
-            <Shuffle size={14} /> Quick Pick
+            <Shuffle size={14} /> በዘፈቀደ ምረጥ (Quick Pick)
           </button>
         </div>
 
@@ -179,7 +179,7 @@ export default function DrawDetailPage() {
 
         <div className="row-between" style={{ marginTop: "8px" }}>
           <span className="muted">
-            Selected: <strong>{selectedNumber !== null ? `#${selectedNumber}` : "None"}</strong>
+            የተመረጠው: <strong>{selectedNumber !== null ? `#${selectedNumber}` : "የለም"}</strong>
           </span>
           <button
             type="button"
@@ -188,7 +188,7 @@ export default function DrawDetailPage() {
             onClick={handleBuy}
           >
             <Ticket size={16} />
-            {buying ? "Buying..." : `Buy Ticket (${draw.ticketPrice} ETB)`}
+            {buying ? " በመግዛት ላይ..." : `ቲኬት ግዛ (${draw.ticketPrice} ብር)`}
           </button>
         </div>
       </div>

@@ -62,7 +62,7 @@ export default function WalletPage() {
     setDepErr("");
     setDepMsg("");
     if (!screenshot) {
-      setDepErr("Please attach your payment screenshot image.");
+      setDepErr("እባክዎ የክፍያ ቅጽበታዊ ገጽ እይታ (Screenshot) ያያይዙ።");
       return;
     }
 
@@ -75,7 +75,7 @@ export default function WalletPage() {
       formData.append("screenshot", screenshot);
 
       await api.submitDeposit(formData);
-      setDepMsg("Screenshot submitted! An admin will verify and credit your wallet shortly.");
+      setDepMsg("ቅጽበታዊ ገጽ እይታው ተልኳል! አስተዳዳሪው አረጋግጦ የኪስ ቦርሳዎን በቅርቡ ይሞላል።");
       setTransactionRef("");
       setScreenshot(null);
       setPreviewUrl("");
@@ -99,7 +99,7 @@ export default function WalletPage() {
         accountInfo
       });
       updateWalletBalance(res.walletBalance);
-      setWMsg("Withdrawal request submitted! Admin will process your payout.");
+      setWMsg("የገንዘብ ማውጣት ጥያቄዎ ተልኳል! አስተዳዳሪው ክፍያውን ይፈጽማል።");
       setAccountInfo("");
       await loadWalletData();
     } catch (err) {
@@ -114,18 +114,18 @@ export default function WalletPage() {
       <div className="card">
         <div className="row-between">
           <div>
-            <span className="muted">Available Wallet Balance</span>
-            <h1 style={{ color: "var(--gold)" }}>{user?.walletBalance ?? 0} ETB</h1>
+            <span className="muted">የኪስ ቦርሳ ቀሪ ሂሳብ</span>
+            <h1 style={{ color: "var(--gold)" }}>{user?.walletBalance ?? 0} ብር</h1>
           </div>
-          <span className="badge badge-open">2 ETB / Ticket</span>
+          <span className="badge badge-open">2 ብር / ቲኬት</span>
         </div>
         {accounts && (
           <div className="alert alert-info">
-            <strong>Transfer to one of these accounts, then upload your screenshot below:</strong>
+            <strong>ከዚህ በታች ባሉት አካውንቶች ገንዘብ ያስተላልፉና ቅጽበታዊ ገጽ እይታውን ከታች ይጫኑ፡</strong>
             <div style={{ marginTop: "6px", fontSize: "0.86rem" }}>
-              <div>• <strong>Telebirr:</strong> {accounts.telebirr}</div>
-              <div>• <strong>CBE Birr:</strong> {accounts.cbeBirr}</div>
-              <div>• <strong>CBE Bank:</strong> {accounts.cbeBank}</div>
+              <div>• <strong>ቴሌብር (Telebirr):</strong> {accounts.telebirr}</div>
+              <div>• <strong>ንግድ ባንክ (CBE Birr):</strong> {accounts.cbeBirr}</div>
+              <div>• <strong>የባንክ ሂሳብ (CBE Bank):</strong> {accounts.cbeBank}</div>
             </div>
           </div>
         )}
@@ -135,13 +135,13 @@ export default function WalletPage() {
         <form className="card" onSubmit={handleDepositSubmit}>
           <div className="row">
             <ArrowDownCircle size={20} color="#10b981" />
-            <h3>Deposit via Screenshot</h3>
+            <h3>በቅጽበታዊ ገጽ እይታ (Screenshot) ገንዘብ ማስገባት</h3>
           </div>
           {depErr && <div className="alert alert-error">{depErr}</div>}
           {depMsg && <div className="alert alert-success">{depMsg}</div>}
 
           <div className="field">
-            <label htmlFor="dep-amount">Amount (ETB, min 2)</label>
+            <label htmlFor="dep-amount">መጠን (በብር, ቢያንስ 2)</label>
             <input
               id="dep-amount"
               type="number"
@@ -155,27 +155,27 @@ export default function WalletPage() {
           </div>
 
           <div className="field">
-            <label htmlFor="dep-method">Payment Method</label>
+            <label htmlFor="dep-method">የክፍያ ዘዴ</label>
             <select
               id="dep-method"
               className="input"
               value={paymentMethod}
               onChange={(e) => setPaymentMethod(e.target.value)}
             >
-              <option value="TELEBIRR">Telebirr</option>
-              <option value="CBE_BIRR">CBE Birr</option>
-              <option value="CBE_BANK">CBE Bank Transfer</option>
-              <option value="OTHER">Other</option>
+              <option value="TELEBIRR">ቴሌብር (Telebirr)</option>
+              <option value="CBE_BIRR">ንግድ ባንክ (CBE Birr)</option>
+              <option value="CBE_BANK">የባንክ ማስተላለፍ (CBE Bank)</option>
+              <option value="OTHER">ሌላ</option>
             </select>
           </div>
 
           <div className="field">
-            <label htmlFor="dep-ref">Transaction Reference / ID</label>
+            <label htmlFor="dep-ref">የግብይት መለያ ቁጥር (Transaction ID)</label>
             <input
               id="dep-ref"
               type="text"
               className="input"
-              placeholder="e.g. TXN987654321"
+              placeholder="ለምሳሌ TXN987654321"
               value={transactionRef}
               onChange={(e) => setTransactionRef(e.target.value)}
               required
@@ -183,7 +183,7 @@ export default function WalletPage() {
           </div>
 
           <div className="field">
-            <label htmlFor="dep-file">Payment Screenshot (JPG, PNG, WebP, max 5MB)</label>
+            <label htmlFor="dep-file">የክፍያ ቅጽበታዊ ገጽ እይታ (JPG, PNG, ቢበዛ 5MB)</label>
             <input
               id="dep-file"
               type="file"
@@ -195,25 +195,25 @@ export default function WalletPage() {
           </div>
 
           {previewUrl && (
-            <img src={previewUrl} alt="Screenshot preview" className="screenshot-thumb" />
+            <img src={previewUrl} alt="የቅጽበታዊ ገጽ እይታ ቅድመ-ዕይታ" className="screenshot-thumb" />
           )}
 
           <button type="submit" className="btn btn-primary" disabled={depLoading}>
             <Upload size={16} />
-            {depLoading ? "Uploading..." : "Submit Deposit Screenshot"}
+            {depLoading ? " በመጫን ላይ..." : "የክፍያ ቅጽበታዊ ገጽ እይታ ላክ"}
           </button>
         </form>
 
         <form className="card" onSubmit={handleWithdrawalSubmit}>
           <div className="row">
             <ArrowUpCircle size={20} color="#f59e0b" />
-            <h3>Withdraw Winnings</h3>
+            <h3>ሽልማት ማውጣት (Withdraw)</h3>
           </div>
           {wErr && <div className="alert alert-error">{wErr}</div>}
           {wMsg && <div className="alert alert-success">{wMsg}</div>}
 
           <div className="field">
-            <label htmlFor="w-amount">Amount (ETB, min 10)</label>
+            <label htmlFor="w-amount">መጠን (በብር, ቢያንስ 10)</label>
             <input
               id="w-amount"
               type="number"
@@ -227,26 +227,26 @@ export default function WalletPage() {
           </div>
 
           <div className="field">
-            <label htmlFor="w-method">Payout Method</label>
+            <label htmlFor="w-method">የክፍያ መቀበያ ዘዴ</label>
             <select
               id="w-method"
               className="input"
               value={payoutMethod}
               onChange={(e) => setPayoutMethod(e.target.value)}
             >
-              <option value="TELEBIRR">Telebirr</option>
-              <option value="CBE_BIRR">CBE Birr</option>
-              <option value="CBE_BANK">CBE Bank</option>
+              <option value="TELEBIRR">ቴሌብር (Telebirr)</option>
+              <option value="CBE_BIRR">ንግድ ባንክ (CBE Birr)</option>
+              <option value="CBE_BANK">የባንክ አካውንት (CBE Bank)</option>
             </select>
           </div>
 
           <div className="field">
-            <label htmlFor="w-acc">Your Phone / Bank Account</label>
+            <label htmlFor="w-acc">የእርስዎ ስልክ / የባንክ አካውንት ቁጥር</label>
             <input
               id="w-acc"
               type="text"
               className="input"
-              placeholder="e.g. 0911223344 or CBE 1000..."
+              placeholder="ለምሳሌ 0911223344"
               value={accountInfo}
               onChange={(e) => setAccountInfo(e.target.value)}
               required
@@ -254,25 +254,25 @@ export default function WalletPage() {
           </div>
 
           <button type="submit" className="btn btn-gold" disabled={wLoading}>
-            {wLoading ? "Submitting..." : "Request Withdrawal"}
+            {wLoading ? " በመላክ ላይ..." : "ገንዘብ እንዲወጣ ጠይቅ"}
           </button>
         </form>
       </div>
 
       <div className="card">
-        <h3>My Deposit History</h3>
+        <h3>የገንዘብ ማስገባት ታሪክ</h3>
         {deposits.length === 0 ? (
-          <p className="muted">No deposits submitted yet.</p>
+          <p className="muted"> እስካሁን የገባ ገንዘብ የለም።</p>
         ) : (
           deposits.map((d) => (
             <div key={d._id} className="row-between" style={{ borderTop: "1px solid var(--border)", paddingTop: "10px" }}>
               <div>
-                <strong>{d.amount} ETB</strong> via {d.paymentMethod} — <span className="muted">Ref: {d.transactionRef}</span>
-                {d.adminNote && <div className="muted" style={{ fontSize: "0.8rem" }}>Note: {d.adminNote}</div>}
+                <strong>{d.amount} ብር</strong> በ {d.paymentMethod} — <span className="muted">መለያ: {d.transactionRef}</span>
+                {d.adminNote && <div className="muted" style={{ fontSize: "0.8rem" }}>ማስታወሻ: {d.adminNote}</div>}
               </div>
               <div className="row">
                 <a href={d.screenshotUrl} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
-                  View Screenshot
+                  ምስል አሳይ
                 </a>
                 <span className={`badge badge-${d.status.toLowerCase()}`}>{d.status}</span>
               </div>
@@ -283,12 +283,12 @@ export default function WalletPage() {
 
       {withdrawals.length > 0 && (
         <div className="card">
-          <h3>My Withdrawal History</h3>
+          <h3>የገንዘብ ማውጣት ታሪክ</h3>
           {withdrawals.map((w) => (
             <div key={w._id} className="row-between" style={{ borderTop: "1px solid var(--border)", paddingTop: "10px" }}>
               <div>
-                <strong>{w.amount} ETB</strong> to {w.payoutMethod} ({w.accountInfo})
-                {w.payoutRef && <div className="muted" style={{ fontSize: "0.8rem" }}>Payout Ref: {w.payoutRef}</div>}
+                <strong>{w.amount} ብር</strong> ወደ {w.payoutMethod} ({w.accountInfo})
+                {w.payoutRef && <div className="muted" style={{ fontSize: "0.8rem" }}>የክፍያ መለያ: {w.payoutRef}</div>}
               </div>
               <span className={`badge badge-${w.status.toLowerCase()}`}>{w.status}</span>
             </div>

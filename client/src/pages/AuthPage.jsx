@@ -43,7 +43,7 @@ export default function AuthPage() {
               setError("");
             }}
           >
-            Sign In
+            ግባ (Sign In)
           </button>
           <button
             type="button"
@@ -53,22 +53,22 @@ export default function AuthPage() {
               setError("");
             }}
           >
-            Create Account
+            አካውንት ፍጠር (Register)
           </button>
         </div>
 
-        <h2>{mode === "login" ? "Welcome back" : "Join 2Birr.com"}</h2>
+        <h2>{mode === "login" ? "እንኳን ደህና መጡ" : "ወደ 2Birr.com ይቀላቀሉ"}</h2>
         {error && <div className="alert alert-error">{error}</div>}
 
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           {mode === "register" && (
             <div className="field">
-              <label htmlFor="full-name">Full Name</label>
+              <label htmlFor="full-name">ሙሉ ስም</label>
               <input
                 id="full-name"
                 type="text"
                 className="input"
-                placeholder="Abebe Bikila"
+                placeholder="አበበ በቀለ"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 required
@@ -77,7 +77,7 @@ export default function AuthPage() {
           )}
 
           <div className="field">
-            <label htmlFor="email">Email Address</label>
+            <label htmlFor="email">ኢሜል አድራሻ</label>
             <input
               id="email"
               type="email"
@@ -90,12 +90,12 @@ export default function AuthPage() {
           </div>
 
           <div className="field">
-            <label htmlFor="password">Password</label>
+            <label htmlFor="password">የሚስጥር ቁጥር (Password)</label>
             <input
               id="password"
               type="password"
               className="input"
-              placeholder="Min 8 characters"
+              placeholder="ቢያንስ 8 ፊደላት"
               minLength={mode === "register" ? 8 : 1}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -104,7 +104,7 @@ export default function AuthPage() {
           </div>
 
           <button type="submit" className="btn btn-primary" disabled={loading}>
-            {loading ? "Please wait..." : mode === "login" ? "Sign In" : "Create Account"}
+            {loading ? "እባክዎ ይጠብቁ..." : mode === "login" ? "ግባ" : "አካውንት ፍጠር"}
           </button>
         </form>
       </div>

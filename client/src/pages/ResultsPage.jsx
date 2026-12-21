@@ -19,24 +19,24 @@ export default function ResultsPage() {
       <div className="card">
         <div className="row">
           <Trophy size={22} color="#f59e0b" />
-          <h2>Published Draw Results</h2>
+          <h2>የታተሙ የውድድር ውጤቶች</h2>
         </div>
 
         {loading ? (
-          <p className="muted">Loading results...</p>
+          <p className="muted">ውጤቶችን በመጫን ላይ...</p>
         ) : results.length === 0 ? (
-          <p className="muted">No draws have been published yet.</p>
+          <p className="muted">እስካሁን የታተመ ውጤት የለም።</p>
         ) : (
           <div className="grid-2">
             {results.map((r) => (
               <div key={r.id} className="card" style={{ background: "var(--surface-2)" }}>
                 <div className="row-between">
                   <strong>{r.title}</strong>
-                  <span className="badge badge-published">Winner: #{r.winningNumber}</span>
+                  <span className="badge badge-published">አሸናፊ: #{r.winningNumber}</span>
                 </div>
                 <div className="row-between muted" style={{ fontSize: "0.85rem" }}>
-                  <span>Prize Pool: {r.prizeAmount} ETB</span>
-                  <span>Published: {new Date(r.publishedAt).toLocaleString()}</span>
+                  <span>የሽልማት ገንዳ: {r.prizeAmount} ብር</span>
+                  <span>የታተመበት: {new Date(r.publishedAt).toLocaleString()}</span>
                 </div>
               </div>
             ))}

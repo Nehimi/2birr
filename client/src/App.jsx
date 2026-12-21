@@ -8,6 +8,7 @@ import MyTicketsPage from "./pages/MyTicketsPage.jsx";
 import ResultsPage from "./pages/ResultsPage.jsx";
 import AuthPage from "./pages/AuthPage.jsx";
 import AdminPage from "./pages/AdminPage.jsx";
+import AboutPage from "./pages/AboutPage.jsx";
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -38,24 +39,27 @@ function Layout({ children }) {
 
           <nav className="desktop-nav">
             <NavLink to="/" end className="nav-link">
-              Draws
+              መደቦች
             </NavLink>
             <NavLink to="/results" className="nav-link">
-              Results
+              ውጤቶች
+            </NavLink>
+            <NavLink to="/about" className="nav-link">
+              ስለ እኛ
             </NavLink>
             {user && (
               <>
                 <NavLink to="/tickets" className="nav-link">
-                  My Tickets
+                  የእኔ ቲኬቶች
                 </NavLink>
                 <NavLink to="/wallet" className="nav-link">
-                  Wallet
+                  የኪስ ቦርሳ
                 </NavLink>
               </>
             )}
             {user?.role === "admin" && (
               <NavLink to="/admin" className="nav-link">
-                Admin
+                አስተዳዳሪ
               </NavLink>
             )}
           </nav>
@@ -64,15 +68,15 @@ function Layout({ children }) {
             {user ? (
               <>
                 <Link to="/wallet" className="wallet-pill">
-                  <Wallet size={15} /> {user.walletBalance} ETB
+                  <Wallet size={15} /> {user.walletBalance} ብር
                 </Link>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={logout} title="Logout">
+                <button type="button" className="btn btn-secondary btn-sm" onClick={logout} title="ውጣ">
                   <LogOut size={15} />
                 </button>
               </>
             ) : (
               <Link to="/auth" className="btn btn-primary btn-sm">
-                Sign In
+                ግባ
               </Link>
             )}
           </div>
@@ -84,25 +88,25 @@ function Layout({ children }) {
       <nav className="bottom-nav">
         <NavLink to="/" end className="bottom-nav-item">
           <Home size={20} />
-          <span>Draws</span>
+          <span>መደቦች</span>
         </NavLink>
         <NavLink to="/tickets" className="bottom-nav-item">
           <Ticket size={20} />
-          <span>Tickets</span>
+          <span>ቲኬቶች</span>
         </NavLink>
         <NavLink to="/wallet" className="bottom-nav-item">
           <Wallet size={20} />
-          <span>Wallet</span>
+          <span>የኪስ ቦርሳ</span>
         </NavLink>
         {user?.role === "admin" ? (
           <NavLink to="/admin" className="bottom-nav-item">
             <Shield size={20} />
-            <span>Admin</span>
+            <span>አስተዳዳሪ</span>
           </NavLink>
         ) : (
           <NavLink to="/results" className="bottom-nav-item">
             <Trophy size={20} />
-            <span>Results</span>
+            <span>ውጤቶች</span>
           </NavLink>
         )}
       </nav>
@@ -119,6 +123,7 @@ export default function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/draws/:drawId" element={<DrawDetailPage />} />
             <Route path="/results" element={<ResultsPage />} />
+            <Route path="/about" element={<AboutPage />} />
             <Route path="/auth" element={<AuthPage />} />
             <Route
               path="/wallet"
