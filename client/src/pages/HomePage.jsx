@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Ticket, Trophy, Wallet, Clock, Zap } from "lucide-react";
+import { Ticket, Trophy, Wallet, Clock } from "lucide-react";
 import { api } from "../lib/api.js";
 import { useAuth } from "../app/AuthContext.jsx";
 
@@ -24,13 +24,6 @@ export default function HomePage() {
     <div className="page">
       {/* Hero Section */}
       <section className="hero" style={{ background: "linear-gradient(135deg, #054e3d 0%, #033b2e 100%)", padding: "28px 20px", gap: "14px", borderRadius: "14px" }}>
-        <div className="row" style={{ gap: "6px" }}>
-          <span className="badge badge-published">
-            <Zap size={12} style={{ marginRight: 4 }} /> 2 ETB Per Ticket
-          </span>
-          <span className="badge badge-open">Telebirr & CBE Verified</span>
-        </div>
-
         <h1 style={{ fontSize: "clamp(1.5rem, 4.2vw, 2.4rem)", fontWeight: 800, letterSpacing: "-0.03em", lineHeight: "1.2" }}>
           Scheduled Number Draws. <br />
           <span style={{ color: "#4ade80" }}>Win Big for Just 2 Birr.</span>
