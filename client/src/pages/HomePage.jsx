@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Ticket, Trophy, Wallet, Clock, ShieldCheck, Zap } from "lucide-react";
+import { Ticket, Trophy, Wallet, Clock, Zap } from "lucide-react";
 import { api } from "../lib/api.js";
 import { useAuth } from "../app/AuthContext.jsx";
 
@@ -55,28 +55,6 @@ export default function HomePage() {
           </Link>
         </div>
       </section>
-
-      {/* Trust Highlights Strip */}
-      <div className="grid-2" style={{ gap: "12px" }}>
-        <div className="card" style={{ padding: "14px 18px", flexDirection: "row", alignItems: "center", gap: "14px" }}>
-          <div style={{ background: "rgba(16, 185, 129, 0.12)", padding: "10px", borderRadius: "10px", color: "var(--primary)" }}>
-            <ShieldCheck size={24} />
-          </div>
-          <div>
-            <strong style={{ display: "block", fontSize: "0.95rem" }}>Verified Screenshot Payments</strong>
-            <span className="muted" style={{ fontSize: "0.82rem" }}>Admin-reviewed deposits for safe wallet crediting.</span>
-          </div>
-        </div>
-        <div className="card" style={{ padding: "14px 18px", flexDirection: "row", alignItems: "center", gap: "14px" }}>
-          <div style={{ background: "rgba(245, 158, 11, 0.12)", padding: "10px", borderRadius: "10px", color: "var(--gold)" }}>
-            <Trophy size={24} />
-          </div>
-          <div>
-            <strong style={{ display: "block", fontSize: "0.95rem" }}>Cryptographic RNG Draws</strong>
-            <span className="muted" style={{ fontSize: "0.82rem" }}>Provably fair winning number selection.</span>
-          </div>
-        </div>
-      </div>
 
       {/* Active Draws Section */}
       <section className="card" style={{ padding: "24px" }}>
