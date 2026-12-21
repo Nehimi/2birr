@@ -25,7 +25,7 @@ export default function HomePage() {
       {/* Hero Section */}
       <section className="hero" style={{ background: "linear-gradient(135deg, #054e3d 0%, #033b2e 100%)", padding: "28px 20px", gap: "14px", borderRadius: "14px" }}>
         <h1 style={{ fontSize: "clamp(1.5rem, 4.2vw, 2.4rem)", fontWeight: 800, letterSpacing: "-0.03em", lineHeight: "1.2" }}>
-          የዕድል መደቦች (Draws) <br />
+          የዕድል መደቦች <br />
           <span style={{ color: "#4ade80" }}>በ 2 ብር ብቻ ትልቅ ሽልማት ያሸንፉ!</span>
         </h1>
 
@@ -53,7 +53,7 @@ export default function HomePage() {
       <section className="card" style={{ padding: "24px" }}>
         <div className="row-between" style={{ marginBottom: "8px" }}>
           <div>
-            <h2 style={{ fontSize: "1.25rem", letterSpacing: "-0.01em" }}>ንቁ የዕድል መደቦች (Active Draws)</h2>
+            <h2 style={{ fontSize: "1.25rem", letterSpacing: "-0.01em" }}>ንቁ የዕድል መደቦች</h2>
             <p className="muted" style={{ fontSize: "0.85rem" }}>ቲኬቶች ከመሸጣቸው በፊት ዕድለኛ ቁጥርዎን ይምረጡ።</p>
           </div>
           <span className="badge badge-open">{draws.length} ንቁ</span>

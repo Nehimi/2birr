@@ -24,9 +24,8 @@ export function getEnv() {
     jwtSecret,
     clientOrigin,
     paymentAccounts: {
-      telebirr: process.env.TELEBIRR_ACCOUNT || "0911-000-000 (2Birr Ethiopia)",
-      cbeBirr: process.env.CBE_BIRR_ACCOUNT || "0911-000-000 (2Birr)",
-      cbeBank: process.env.CBE_BANK_ACCOUNT || "1000-1234-56789 (Commercial Bank of Ethiopia)"
+      telebirr: process.env.TELEBIRR_ACCOUNT,
+      cbeBank: process.env.CBE_BANK_ACCOUNT
     }
   };
 }

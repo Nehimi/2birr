@@ -124,7 +124,6 @@ export default function WalletPage() {
             <strong>ከዚህ በታች ባሉት አካውንቶች ገንዘብ ያስተላልፉና ቅጽበታዊ ገጽ እይታውን ከታች ይጫኑ፡</strong>
             <div style={{ marginTop: "6px", fontSize: "0.86rem" }}>
               <div>• <strong>ቴሌብር (Telebirr):</strong> {accounts.telebirr}</div>
-              <div>• <strong>ንግድ ባንክ (CBE Birr):</strong> {accounts.cbeBirr}</div>
               <div>• <strong>የባንክ ሂሳብ (CBE Bank):</strong> {accounts.cbeBank}</div>
             </div>
           </div>
