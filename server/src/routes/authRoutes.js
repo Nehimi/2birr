@@ -1,0 +1,110 @@
+import express from "express";
+import bcrypt from "bcryptjs";
+import { z } from "zod";
+import { User, normalizeEmail } from "../models/User.js";
+import { requireAuth, signAuthToken, setAuthCookie, clearAuthCookie } from "../middleware/auth.js";
+import { AppError, ErrorCodes } from "../utils/errors.js";
+
+const router = express.Router();
+
+const registerSchema = z.object({
+  fullName: z.string().trim().min(2, "Full name must be at least 2 characters.").max(80),
+  email: z.string().trim().email("Valid email address is required."),
+  password: z.string().min(8, "Password must be at least 8 characters.").max(128)
+});
+
+const loginSchema = z.object({
+  email: z.string().trim().email("Valid email address is required."),
+  password: z.string().min(1, "Password is required.")
+});
+
+function toSafeUser(user) {
+  return {
+    id: String(user._id),
+    fullName: user.fullName,
+    email: user.email,
+    role: user.role,
+    walletBalance: user.walletBalance,
+    status: user.status,
+    createdAt: user.createdAt
+  };
+}
+
+router.post("/register", async (req, res, next) => {
+  try {
+    const parsed = registerSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return next(
+        new AppError(
+          400,
+          ErrorCodes.VALIDATION_ERROR,
+          "Invalid registration details.",
+          parsed.error.flatten().fieldErrors
+        )
+      );
+    }
+
+    const { fullName, email, password } = parsed.data;
+    const emailNormalized = normalizeEmail(email);
+
+    const existing = await User.findOne({ emailNormalized });
+    if (existing) {
+      return next(new AppError(409, ErrorCodes.DUPLICATE_EMAIL, "An account with this email already exists."));
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const user = await User.create({
+      fullName,
+      email: email.trim(),
+      emailNormalized,
+      passwordHash,
+      role: "user",
+      walletBalance: 0
+    });
+
+    const token = signAuthToken(user);
+    setAuthCookie(res, token);
+
+    return res.status(201).json({ user: toSafeUser(user) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post("/login", async (req, res, next) => {
+  try {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return next(new AppError(400, ErrorCodes.VALIDATION_ERROR, "Email and password are required."));
+    }
+
+    const emailNormalized = normalizeEmail(parsed.data.email);
+    const user = await User.findOne({ emailNormalized }).select("+passwordHash");
+
+    if (!user || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
+      return next(new AppError(401, ErrorCodes.UNAUTHENTICATED, "Invalid email or password."));
+    }
+
+    if (user.status !== "active") {
+      return next(new AppError(403, ErrorCodes.FORBIDDEN, "This account is suspended."));
+    }
+
+    const token = signAuthToken(user);
+    setAuthCookie(res, token);
+
+    return res.status(200).json({ user: toSafeUser(user) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post("/logout", (_req, res) => {
+  clearAuthCookie(res);
+  return res.status(200).json({ ok: true });
+});
+
+router.get("/me", requireAuth, (req, res) => {
+  return res.status(200).json({ user: toSafeUser(req.user) });
+});
+
+export default router;
