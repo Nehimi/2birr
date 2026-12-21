@@ -19,7 +19,7 @@ export function setAuthCookie(res, token) {
   res.cookie(AUTH_COOKIE_NAME, token, {
     httpOnly: true,
     secure: nodeEnv === "production",
-    sameSite: "lax",
+    sameSite: nodeEnv === "production" ? "none" : "lax",
     maxAge: 7 * 24 * 60 * 60 * 1000,
     path: "/"
   });
