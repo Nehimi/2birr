@@ -1,0 +1,152 @@
+import { BrowserRouter, Routes, Route, NavLink, Navigate, Link } from "react-router-dom";
+import { Home, Ticket, Wallet, Trophy, Shield, LogOut } from "lucide-react";
+import { AuthProvider, useAuth } from "./app/AuthContext.jsx";
+import HomePage from "./pages/HomePage.jsx";
+import DrawDetailPage from "./pages/DrawDetailPage.jsx";
+import WalletPage from "./pages/WalletPage.jsx";
+import MyTicketsPage from "./pages/MyTicketsPage.jsx";
+import ResultsPage from "./pages/ResultsPage.jsx";
+import AuthPage from "./pages/AuthPage.jsx";
+import AdminPage from "./pages/AdminPage.jsx";
+
+function ProtectedRoute({ children }) {
+  const { user, loading } = useAuth();
+  if (loading) return <div className="container page">Loading...</div>;
+  if (!user) return <Navigate to="/auth" replace />;
+  return children;
+}
+
+function AdminRoute({ children }) {
+  const { user, loading } = useAuth();
+  if (loading) return <div className="container page">Loading...</div>;
+  if (!user) return <Navigate to="/auth" replace />;
+  if (user.role !== "admin") return <Navigate to="/" replace />;
+  return children;
+}
+
+function Layout({ children }) {
+  const { user, logout } = useAuth();
+
+  return (
+    <>
+      <header className="topbar">
+        <div className="container topbar-inner">
+          <Link to="/" className="brand">
+            <span className="brand-badge">2Birr</span>
+            <span>.com</span>
+          </Link>
+
+          <nav className="desktop-nav">
+            <NavLink to="/" end className="nav-link">
+              Draws
+            </NavLink>
+            <NavLink to="/results" className="nav-link">
+              Results
+            </NavLink>
+            {user && (
+              <>
+                <NavLink to="/tickets" className="nav-link">
+                  My Tickets
+                </NavLink>
+                <NavLink to="/wallet" className="nav-link">
+                  Wallet
+                </NavLink>
+              </>
+            )}
+            {user?.role === "admin" && (
+              <NavLink to="/admin" className="nav-link">
+                Admin
+              </NavLink>
+            )}
+          </nav>
+
+          <div className="row">
+            {user ? (
+              <>
+                <Link to="/wallet" className="wallet-pill">
+                  <Wallet size={15} /> {user.walletBalance} ETB
+                </Link>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={logout} title="Logout">
+                  <LogOut size={15} />
+                </button>
+              </>
+            ) : (
+              <Link to="/auth" className="btn btn-primary btn-sm">
+                Sign In
+              </Link>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className="container">{children}</main>
+
+      <nav className="bottom-nav">
+        <NavLink to="/" end className="bottom-nav-item">
+          <Home size={20} />
+          <span>Draws</span>
+        </NavLink>
+        <NavLink to="/tickets" className="bottom-nav-item">
+          <Ticket size={20} />
+          <span>Tickets</span>
+        </NavLink>
+        <NavLink to="/wallet" className="bottom-nav-item">
+          <Wallet size={20} />
+          <span>Wallet</span>
+        </NavLink>
+        {user?.role === "admin" ? (
+          <NavLink to="/admin" className="bottom-nav-item">
+            <Shield size={20} />
+            <span>Admin</span>
+          </NavLink>
+        ) : (
+          <NavLink to="/results" className="bottom-nav-item">
+            <Trophy size={20} />
+            <span>Results</span>
+          </NavLink>
+        )}
+      </nav>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Layout>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/draws/:drawId" element={<DrawDetailPage />} />
+            <Route path="/results" element={<ResultsPage />} />
+            <Route path="/auth" element={<AuthPage />} />
+            <Route
+              path="/wallet"
+              element={
+                <ProtectedRoute>
+                  <WalletPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/tickets"
+              element={
+                <ProtectedRoute>
+                  <MyTicketsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <AdminRoute>
+                  <AdminPage />
+                </AdminRoute>
+              }
+            />
+          </Routes>
+        </Layout>
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}
