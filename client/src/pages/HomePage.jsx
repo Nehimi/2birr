@@ -23,35 +23,35 @@ export default function HomePage() {
   return (
     <div className="page">
       {/* Hero Section */}
-      <section className="hero" style={{ background: "linear-gradient(135deg, #033b2e 0%, #01241c 100%)", padding: "36px 28px", gap: "16px" }}>
-        <div className="row" style={{ gap: "8px" }}>
+      <section className="hero" style={{ background: "linear-gradient(135deg, #054e3d 0%, #033b2e 100%)", padding: "28px 20px", gap: "14px", borderRadius: "14px" }}>
+        <div className="row" style={{ gap: "6px" }}>
           <span className="badge badge-published">
             <Zap size={12} style={{ marginRight: 4 }} /> 2 ETB Per Ticket
           </span>
           <span className="badge badge-open">Telebirr & CBE Verified</span>
         </div>
 
-        <h1 style={{ fontSize: "clamp(1.8rem, 4.5vw, 2.6rem)", fontWeight: 800, letterSpacing: "-0.03em" }}>
+        <h1 style={{ fontSize: "clamp(1.5rem, 4.2vw, 2.4rem)", fontWeight: 800, letterSpacing: "-0.03em", lineHeight: "1.2" }}>
           Scheduled Number Draws. <br />
           <span style={{ color: "#4ade80" }}>Win Big for Just 2 Birr.</span>
         </h1>
 
-        <p style={{ fontSize: "1.05rem", color: "var(--muted)", maxWidth: "640px" }}>
+        <p style={{ fontSize: "0.95rem", color: "#e2e8f0", maxWidth: "600px", lineHeight: "1.5" }}>
           Participate in scheduled 2 ETB draws. Top up your wallet securely via Telebirr or Commercial Bank of Ethiopia (CBE) screenshot verification, choose your lucky number, and win instant cash prizes.
         </p>
 
-        <div className="row" style={{ marginTop: "8px", gap: "12px" }}>
+        <div className="row" style={{ marginTop: "6px", gap: "10px" }}>
           {user ? (
-            <Link to="/wallet" className="btn btn-gold" style={{ padding: "12px 20px" }}>
+            <Link to="/wallet" className="btn btn-gold" style={{ padding: "10px 16px", flex: 1, minWidth: "140px" }}>
               <Wallet size={18} /> Top-Up Wallet
             </Link>
           ) : (
-            <Link to="/auth" className="btn btn-primary" style={{ padding: "12px 20px" }}>
+            <Link to="/auth" className="btn btn-primary" style={{ padding: "10px 16px", flex: 1, minWidth: "140px" }}>
               Get Started Free
             </Link>
           )}
-          <Link to="/results" className="btn btn-secondary" style={{ padding: "12px 20px" }}>
-            <Trophy size={18} /> View Past Results
+          <Link to="/results" className="btn btn-secondary" style={{ padding: "10px 16px", flex: 1, minWidth: "140px" }}>
+            <Trophy size={18} /> Past Results
           </Link>
         </div>
       </section>
