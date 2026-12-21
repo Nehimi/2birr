@@ -6,6 +6,7 @@ export default function AuthPage() {
   const [mode, setMode] = useState("login");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -21,7 +22,7 @@ export default function AuthPage() {
       if (mode === "login") {
         await login(email, password);
       } else {
-        await register(fullName, email, password);
+        await register(fullName, email, phone, password);
       }
       navigate("/");
     } catch (err) {
@@ -62,18 +63,33 @@ export default function AuthPage() {
 
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           {mode === "register" && (
-            <div className="field">
-              <label htmlFor="full-name">ሙሉ ስም</label>
-              <input
-                id="full-name"
-                type="text"
-                className="input"
-                placeholder="አበበ በቀለ"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                required
-              />
-            </div>
+            <>
+              <div className="field">
+                <label htmlFor="full-name">ሙሉ ስም</label>
+                <input
+                  id="full-name"
+                  type="text"
+                  className="input"
+                  placeholder="አበበ በቀለ"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="phone">ስልክ ቁጥር (Phone Number)</label>
+                <input
+                  id="phone"
+                  type="tel"
+                  className="input"
+                  placeholder="0911223344"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  required
+                />
+              </div>
+            </>
           )}
 
           <div className="field">

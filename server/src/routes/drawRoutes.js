@@ -75,7 +75,28 @@ router.get("/results", async (_req, res, next) => {
     const draws = await Draw.find({ status: "PUBLISHED" })
       .sort({ publishedAt: -1, _id: -1 })
       .limit(50);
-    return res.status(200).json({ items: draws.map(sanitizePublicDraw) });
+
+    const items = await Promise.all(
+      draws.map(async (draw) => {
+        const base = sanitizePublicDraw(draw);
+        let winnerName = null;
+        if (draw.winningNumber != null) {
+          const winningTicket = await Ticket.findOne({
+            drawId: draw._id,
+            selectedNumber: draw.winningNumber
+          }).populate("userId", "fullName");
+          if (winningTicket && winningTicket.userId) {
+            winnerName = winningTicket.userId.fullName;
+          }
+        }
+        return {
+          ...base,
+          winnerName: winnerName || "አሸናፊ አልተገኘም"
+        };
+      })
+    );
+
+    return res.status(200).json({ items });
   } catch (err) {
     return next(err);
   }

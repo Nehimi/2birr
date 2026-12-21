@@ -28,8 +28,8 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
-  const register = async (fullName, email, password) => {
-    const data = await api.register({ fullName, email, password });
+  const register = async (fullName, email, phone, password) => {
+    const data = await api.register({ fullName, email, phone, password });
     setUser(data.user);
     return data.user;
   };

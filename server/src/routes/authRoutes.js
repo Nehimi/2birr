@@ -10,6 +10,7 @@ const router = express.Router();
 const registerSchema = z.object({
   fullName: z.string().trim().min(2, "Full name must be at least 2 characters.").max(80),
   email: z.string().trim().email("Valid email address is required."),
+  phone: z.string().trim().min(9, "Phone number is required.").max(20),
   password: z.string().min(8, "Password must be at least 8 characters.").max(128)
 });
 
@@ -23,6 +24,7 @@ function toSafeUser(user) {
     id: String(user._id),
     fullName: user.fullName,
     email: user.email,
+    phone: user.phone,
     role: user.role,
     walletBalance: user.walletBalance,
     status: user.status,
@@ -44,7 +46,7 @@ router.post("/register", async (req, res, next) => {
       );
     }
 
-    const { fullName, email, password } = parsed.data;
+    const { fullName, email, phone, password } = parsed.data;
     const emailNormalized = normalizeEmail(email);
 
     const existing = await User.findOne({ emailNormalized });
@@ -57,6 +59,7 @@ router.post("/register", async (req, res, next) => {
       fullName,
       email: email.trim(),
       emailNormalized,
+      phone,
       passwordHash,
       role: "user",
       walletBalance: 0

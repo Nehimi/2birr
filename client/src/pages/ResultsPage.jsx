@@ -31,12 +31,17 @@ export default function ResultsPage() {
             {results.map((r) => (
               <div key={r.id} className="card" style={{ background: "var(--surface-2)" }}>
                 <div className="row-between">
-                  <strong>{r.title}</strong>
-                  <span className="badge badge-published">አሸናፊ: #{r.winningNumber}</span>
+                  <div>
+                    <strong style={{ fontSize: "1.05rem" }}>{r.title}</strong>
+                    <div style={{ fontSize: "0.9rem", color: "var(--primary)", fontWeight: 700, marginTop: "4px" }}>
+                      አሸናፊ: {r.winnerName} (ቁጥር #{r.winningNumber})
+                    </div>
+                  </div>
+                  <span className="badge badge-published">ተጠናቀቀ</span>
                 </div>
-                <div className="row-between muted" style={{ fontSize: "0.85rem" }}>
-                  <span>የሽልማት ገንዳ: {r.prizeAmount} ብር</span>
-                  <span>የታተመበት: {new Date(r.publishedAt).toLocaleString()}</span>
+                <div className="row-between muted" style={{ fontSize: "0.85rem", borderTop: "1px solid var(--border)", paddingTop: "8px" }}>
+                  <span>የሽልማት ገንዳ: <strong style={{ color: "var(--gold)" }}>{r.prizeAmount} ብር</strong></span>
+                  <span>{new Date(r.publishedAt).toLocaleDateString()}</span>
                 </div>
               </div>
             ))}
