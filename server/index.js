@@ -47,7 +47,7 @@ try {
       next();
     } catch (err) {
       console.error("Vercel DB Connection Error:", err);
-      return res.status(500).json({ error: { message: "Database connection failed." } });
+      return res.status(500).json({ error: { message: "Database connection failed.", details: err.message } });
     }
   });
 
@@ -64,7 +64,7 @@ try {
   app.use(errorHandler);
 } catch (err) {
   initError = err;
-  console.error("Critical initialization error:", err);
+  console.error("CRITICAL VERCEL INIT ERROR:", err && err.stack ? err.stack : err);
 }
 
 export default async function handler(req, res) {
@@ -72,7 +72,8 @@ export default async function handler(req, res) {
     return res.status(500).json({
       error: {
         message: "Server initialization failed",
-        details: String(initError.message || initError)
+        details: String(initError.message || initError),
+        stack: String(initError.stack || "")
       }
     });
   }
