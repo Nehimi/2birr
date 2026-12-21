@@ -33,7 +33,7 @@ export default function HomePage() {
 
         <h1 style={{ fontSize: "clamp(1.8rem, 4.5vw, 2.6rem)", fontWeight: 800, letterSpacing: "-0.03em" }}>
           Scheduled Number Draws. <br />
-          <span style={{ color: "var(--primary)" }}>Win Big for Just 2 Birr.</span>
+          <span style={{ color: "#4ade80" }}>Win Big for Just 2 Birr.</span>
         </h1>
 
         <p style={{ fontSize: "1.05rem", color: "var(--muted)", maxWidth: "640px" }}>
