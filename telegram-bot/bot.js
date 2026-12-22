@@ -1,0 +1,1243 @@
+/**
+ * ╔══════════════════════════════════════════════════════════════════════════╗
+ * ║         ለቡና (LEBUNA) TELEGRAM ADMIN & SCREENSHOT BOT                   ║
+ * ║         Modeled after tibeb-admin-bot                                    ║
+ * ║         Supports @tibeb_pre_engineering channel & admin verification     ║
+ * ╚══════════════════════════════════════════════════════════════════════════╝
+ */
+
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import dotenv from "dotenv";
+import mongoose from "mongoose";
+import TelegramBot from "node-telegram-bot-api";
+import { User, Deposit, Withdrawal, Draw, Ticket, AuditEvent, TelegramLink } from "./models.js";
+
+dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const UPLOADS_DIR = path.resolve(__dirname, "../server/uploads/deposits");
+const BANNER_PATH = path.resolve(__dirname, "./assets/banner.jpg");
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONSTANTS & CONFIG
+// ─────────────────────────────────────────────────────────────────────────────
+const CONFIG = {
+  TELEGRAM_TOKEN: process.env.TELEGRAM_TOKEN,
+  ADMINS: process.env.ADMIN_IDS
+    ? new Set(
+        process.env.ADMIN_IDS.split(",")
+          .map((id) => id.trim())
+          .filter(Boolean)
+      )
+    : new Set(),
+  TARGET_CHANNEL_ID: process.env.TARGET_CHANNEL_ID || "@lebuna1",
+  MONGODB_URI: process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/twobirr",
+  TELEBIRR_ACCOUNT: process.env.TELEBIRR_ACCOUNT || "Configured in 2Birr.com",
+  CBE_BANK_ACCOUNT: process.env.CBE_BANK_ACCOUNT || "Configured in 2Birr.com",
+  WEBSITE_URL: process.env.WEBSITE_URL || "https://2birr.vercel.app",
+};
+
+if (!CONFIG.TELEGRAM_TOKEN || CONFIG.TELEGRAM_TOKEN === "your_telegram_bot_token_here") {
+  console.error("[CRITICAL ERROR] Missing TELEGRAM_TOKEN in telegram-bot/.env");
+  process.exit(1);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// LOGGER UTILITY
+// ─────────────────────────────────────────────────────────────────────────────
+const Logger = {
+  _fmt: (lvl, ctx, msg) => `[${new Date().toISOString()}] [${lvl}] [${ctx}] ${msg}`,
+  info: (ctx, msg) => console.log(Logger._fmt(" INFO", ctx, msg)),
+  warn: (ctx, msg) => console.warn(Logger._fmt(" WARN", ctx, msg)),
+  error: (ctx, msg, err) => {
+    console.error(Logger._fmt("ERROR", ctx, msg));
+    if (err) console.error(err);
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MAIN BOT CLASS
+// ─────────────────────────────────────────────────────────────────────────────
+class TwoBirrBot {
+  constructor() {
+    this.bot = new TelegramBot(CONFIG.TELEGRAM_TOKEN, { polling: true });
+    this.adminState = new Map(); // chatId -> { action, ...ctx }
+    this.userState = new Map(); // chatId -> { action, ...ctx }
+    this.chatMessages = new Map(); // chatId -> Set<messageId>
+    this._wrapBotSenders();
+    this._buildMenus();
+  }
+
+  async start() {
+    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    await mongoose.connect(CONFIG.MONGODB_URI);
+    Logger.info("MONGODB", "Connected to MongoDB.");
+    await this.bot
+      .setMyCommands([
+        { command: "start", description: "🏠 Open ለቡና (Lebuna) Lottery Hub" },
+        { command: "play", description: "🎰 Play Active Lottery Draws" },
+        { command: "tickets", description: "🎟️ View My Tickets" },
+        { command: "wallet", description: "💰 Wallet & Top-Up Screenshots" },
+        { command: "winners", description: "🏆 Recent Lottery Winners" },
+        { command: "clear", description: "🧹 Clean Chat History" },
+      ])
+      .catch(() => {});
+    this._registerHandlers();
+    Logger.info(
+      "BOOT",
+      `ለቡና (Lebuna) Telegram Bot ONLINE — Target channel: ${CONFIG.TARGET_CHANNEL_ID}`
+    );
+  }
+
+  isAdmin(telegramId) {
+    return CONFIG.ADMINS.has(String(telegramId));
+  }
+
+  _buildMenus() {
+    this.menus = {
+      adminMain: {
+        inline_keyboard: [
+          [{ text: "📸 Pending Deposits", callback_data: "admin_pending_deposits" }],
+          [{ text: "💸 Pending Withdrawals", callback_data: "admin_pending_withdrawals" }],
+          [{ text: "🔍 User Lookup", callback_data: "admin_search_user" }],
+          [{ text: "🎰 Draws Overview", callback_data: "admin_draws" }],
+          [{ text: "📊 Platform Stats", callback_data: "admin_stats" }],
+          [{ text: "🌐 Open Website (ለቡና)", url: CONFIG.WEBSITE_URL }],
+          [
+            { text: "🎮 User Mode (Play)", callback_data: "user_mode" },
+            { text: "🧹 Clean History", callback_data: "clean_history" },
+          ],
+        ],
+      },
+      userUnlinked: {
+        inline_keyboard: [
+          [{ text: "🔗 Link ለቡና (Lebuna) Account", callback_data: "user_link" }],
+          [{ text: "📸 Send Screenshot to Channel", callback_data: "user_quick_screenshot" }],
+          [{ text: "🎰 Active Draws", callback_data: "user_draws" }],
+        ],
+      },
+      userLinked: {
+        inline_keyboard: [
+          [{ text: "🎰 Active Draws (Play)", callback_data: "user_draws" }],
+          [{ text: "🎟️ My Tickets", callback_data: "user_my_tickets" }],
+          [{ text: "📸 Submit Deposit Screenshot", callback_data: "user_submit_deposit" }],
+          [{ text: "💰 My Wallet & Deposits", callback_data: "user_wallet" }],
+          [{ text: "🔓 Unlink Account", callback_data: "user_unlink" }],
+        ],
+      },
+      paymentMethods: {
+        inline_keyboard: [
+          [
+            { text: "Telebirr", callback_data: "pay_method:TELEBIRR" },
+            { text: "CBE Birr", callback_data: "pay_method:CBE_BIRR" },
+          ],
+          [
+            { text: "CBE Bank", callback_data: "pay_method:CBE_BANK" },
+            { text: "Other", callback_data: "pay_method:OTHER" },
+          ],
+          [{ text: "❌ Cancel", callback_data: "cancel_flow" }],
+        ],
+      },
+    };
+  }
+
+  // ── Message Tracking & Clean History ──────────────────────────────────────
+  _trackMessage(chatId, messageId) {
+    if (!chatId || !messageId) return;
+    const key = String(chatId);
+    if (!this.chatMessages.has(key)) this.chatMessages.set(key, new Set());
+    const set = this.chatMessages.get(key);
+    set.add(messageId);
+    if (set.size > 100) {
+      const oldest = set.values().next().value;
+      set.delete(oldest);
+    }
+  }
+
+  _wrapBotSenders() {
+    const origSendMessage = this.bot.sendMessage.bind(this.bot);
+    const origSendPhoto = this.bot.sendPhoto.bind(this.bot);
+    this.bot.sendMessage = async (chatId, text, options) => {
+      const sent = await origSendMessage(chatId, text, options);
+      this._trackMessage(chatId, sent?.message_id);
+      return sent;
+    };
+    this.bot.sendPhoto = async (chatId, photo, options, fileOptions) => {
+      const sent = await origSendPhoto(chatId, photo, options, fileOptions);
+      this._trackMessage(chatId, sent?.message_id);
+      return sent;
+    };
+  }
+
+  async _cleanHistory(chatId, latestMessageId, telegramId) {
+    const key = String(chatId);
+    const ids = new Set(this.chatMessages.get(key) || []);
+    if (latestMessageId) {
+      for (let id = latestMessageId; id > Math.max(1, latestMessageId - 40); id -= 1) {
+        ids.add(id);
+      }
+    }
+    this.chatMessages.delete(key);
+    await Promise.allSettled(
+      Array.from(ids).map((id) => this.bot.deleteMessage(chatId, id).catch(() => {}))
+    );
+    return this.sendStartMenu(chatId, telegramId);
+  }
+
+  // ── Menus & Helpers ───────────────────────────────────────────────────────
+  _progressBar(sold, max) {
+    const total = Math.max(1, max);
+    const filled = Math.min(10, Math.round((sold / total) * 10));
+    return "🟩".repeat(filled) + "⬜".repeat(10 - filled);
+  }
+
+  async _sendBannerOrText(chatId, text, replyMarkup) {
+    if (fs.existsSync(BANNER_PATH)) {
+      return this.bot.sendPhoto(chatId, BANNER_PATH, {
+        caption: text,
+        parse_mode: "Markdown",
+        reply_markup: replyMarkup,
+      });
+    }
+    return this.bot.sendMessage(chatId, text, {
+      parse_mode: "Markdown",
+      reply_markup: replyMarkup,
+    });
+  }
+
+  async sendStartMenu(chatId, telegramId, forceUserMode = false) {
+    if (!forceUserMode && this.isAdmin(telegramId)) {
+      return this._sendBannerOrText(
+        chatId,
+        "🛡️ *ለቡና (Lebuna) Admin Control Panel*\nSelect an action below:",
+        this.menus.adminMain
+      );
+    }
+
+    const [link, featuredDraw] = await Promise.all([
+      TelegramLink.findOne({ telegramId: String(telegramId) }).populate("userId"),
+      Draw.findOne({ status: "OPEN" }).sort({ closesAt: 1, createdAt: -1 }),
+    ]);
+
+    const user = link?.userId || null;
+    const header = [
+      "☕🎰 *ለቡና (LEBUNA) — 2 ETB LOTTERY* 🎰☕",
+      "_Play for 2 ETB, Win Big!_",
+      "",
+      user
+        ? `👤 *${user.fullName}*  |  💰 Wallet: *${user.walletBalance} ETB*`
+        : "👋 *Welcome!* Link your account to play & track tickets.",
+    ];
+
+    if (featuredDraw) {
+      const bar = this._progressBar(featuredDraw.ticketsSold, featuredDraw.maxTickets);
+      header.push(
+        "",
+        `🔥 *Featured Live Draw:* ${featuredDraw.title}`,
+        `🏆 Prize: *${featuredDraw.prizeAmount} ETB*  |  💵 Ticket: *${featuredDraw.ticketPrice} ETB*`,
+        `🎟️ Sold: *${featuredDraw.ticketsSold}/${featuredDraw.maxTickets}*  ${bar}`
+      );
+    } else {
+      header.push("", "⏳ _No live draw open right now — check back soon!_");
+    }
+
+    const keyboard = [];
+    if (user && featuredDraw) {
+      keyboard.push([
+        { text: `🎯 Pick Number (${featuredDraw.minNumber}–${featuredDraw.maxNumber})`, callback_data: `pick_draw:${featuredDraw._id}` },
+        { text: `⚡ Quick Pick (${featuredDraw.ticketPrice} ETB)`, callback_data: `quick_draw:${featuredDraw._id}` },
+      ]);
+    }
+
+    if (user) {
+      keyboard.push([
+        { text: "🎰 All Draws", callback_data: "user_draws" },
+        { text: "🎟️ My Tickets", callback_data: "user_my_tickets" },
+      ]);
+      keyboard.push([
+        { text: "📸 Top Up (Screenshot)", callback_data: "user_submit_deposit" },
+        { text: "💰 Wallet & History", callback_data: "user_wallet" },
+      ]);
+      keyboard.push([
+        { text: "🏆 Recent Winners", callback_data: "user_winners" },
+        { text: "🔓 Unlink", callback_data: "user_unlink" },
+      ]);
+    } else {
+      keyboard.push([
+        { text: "🔗 Link ለቡና Account to Play", callback_data: "user_link" },
+      ]);
+      keyboard.push([
+        { text: "🎰 Live Draws", callback_data: "user_draws" },
+        { text: "🏆 Recent Winners", callback_data: "user_winners" },
+      ]);
+      keyboard.push([
+        { text: "📸 Send Payment Screenshot", callback_data: "user_quick_screenshot" },
+      ]);
+    }
+
+    if (this.isAdmin(telegramId)) {
+      keyboard.push([{ text: "🌐 Open Website (ለቡና)", url: CONFIG.WEBSITE_URL }]);
+      keyboard.push([
+        { text: "🛡️ Admin Panel", callback_data: "admin_panel" },
+        { text: "🧹 Clean History", callback_data: "clean_history" },
+      ]);
+    } else {
+      keyboard.push([
+        { text: "🌐 Open Website (ለቡና)", url: CONFIG.WEBSITE_URL },
+        { text: "🧹 Clean History", callback_data: "clean_history" },
+      ]);
+    }
+
+    return this._sendBannerOrText(chatId, header.join("\n"), { inline_keyboard: keyboard });
+  }
+
+  async _getActorAdminUser(telegramId) {
+    const link = await TelegramLink.findOne({ telegramId: String(telegramId) });
+    if (link?.userId) return link.userId;
+    const adminUser = await User.findOne({ role: "admin" }).sort({ createdAt: 1 });
+    return adminUser?._id || new mongoose.Types.ObjectId();
+  }
+
+  async _saveTelegramPhoto(fileId) {
+    const fileLink = await this.bot.getFileLink(fileId);
+    const response = await fetch(fileLink);
+    if (!response.ok) {
+      throw new Error(`Failed to download Telegram photo: ${response.status}`);
+    }
+    const buffer = Buffer.from(await response.arrayBuffer());
+    const ext = path.extname(new URL(fileLink).pathname) || ".jpg";
+    const rand = Math.random().toString(16).slice(2, 10);
+    const filename = `dep_tg_${Date.now()}_${rand}${ext}`;
+    const fullPath = path.join(UPLOADS_DIR, filename);
+    fs.writeFileSync(fullPath, buffer);
+    return { filename, fullPath, screenshotUrl: `/uploads/deposits/${filename}` };
+  }
+
+  async _broadcastDepositToReviewers(deposit, user, photoSource, note = "") {
+    const caption = [
+      "📸 *New Deposit Screenshot*",
+      `👤 User: *${user.fullName}* (${user.email})`,
+      `📱 Phone: ${user.phone}`,
+      `💵 Amount: *${deposit.amount} ETB*`,
+      `💳 Method: ${deposit.paymentMethod}`,
+      `🔖 Ref: \`${deposit.transactionRef}\``,
+      `🆔 Deposit ID: \`${deposit._id}\``,
+      note ? `📝 Note: ${note}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const keyboard = {
+      inline_keyboard: [
+        [
+          { text: "✅ Approve", callback_data: `approve_dep:${deposit._id}` },
+          { text: "❌ Reject", callback_data: `reject_dep:${deposit._id}` },
+        ],
+      ],
+    };
+
+    const targets = new Set();
+    if (CONFIG.TARGET_CHANNEL_ID) targets.add(CONFIG.TARGET_CHANNEL_ID);
+    for (const adminId of CONFIG.ADMINS) targets.add(adminId);
+
+    for (const target of targets) {
+      try {
+        await this.bot.sendPhoto(target, photoSource, {
+          caption,
+          parse_mode: "Markdown",
+          reply_markup: keyboard,
+        });
+      } catch (err) {
+        Logger.warn("NOTIFY", `Could not send deposit screenshot to ${target}: ${err.message}`);
+      }
+    }
+  }
+
+  // ── Handlers Registration ─────────────────────────────────────────────────
+  _registerHandlers() {
+    this.bot.onText(/^\/start/, async (msg) => {
+      this.adminState.delete(msg.chat.id);
+      this.userState.delete(msg.chat.id);
+      await this.sendStartMenu(msg.chat.id, msg.from.id);
+    });
+
+    this.bot.onText(/^\/menu/, async (msg) => {
+      await this.sendStartMenu(msg.chat.id, msg.from.id);
+    });
+
+    this.bot.onText(/^\/play/, async (msg) => {
+      await this.sendStartMenu(msg.chat.id, msg.from.id, true);
+    });
+
+    this.bot.onText(/^\/tickets/, async (msg) => {
+      await this._showMyTickets(msg.chat.id, String(msg.from.id));
+    });
+
+    this.bot.onText(/^\/wallet/, async (msg) => {
+      const link = await TelegramLink.findOne({ telegramId: String(msg.from.id) }).populate("userId");
+      if (!link?.userId) return this.sendStartMenu(msg.chat.id, msg.from.id, true);
+      const deposits = await Deposit.find({ userId: link.userId._id }).sort({ createdAt: -1 }).limit(5);
+      const lines = deposits.length
+        ? deposits.map((d) => `• ${d.amount} ETB (${d.paymentMethod}) — *${d.status}*`).join("\n")
+        : "_No deposits yet._";
+      return this.bot.sendMessage(
+        msg.chat.id,
+        `💰 *Wallet Balance:* ${link.userId.walletBalance} ETB\n\n*Recent Deposits:*\n${lines}`,
+        { parse_mode: "Markdown", reply_markup: this.menus.userLinked }
+      );
+    });
+
+    this.bot.onText(/^\/winners/, async (msg) => {
+      await this._showWinners(msg.chat.id);
+    });
+
+    this.bot.onText(/^\/clear/, async (msg) => {
+      await this._cleanHistory(msg.chat.id, msg.message_id, msg.from.id);
+    });
+
+    this.bot.on("callback_query", async (query) => {
+      try {
+        await this._handleCallback(query);
+      } catch (err) {
+        Logger.error("CALLBACK", "Error handling callback query", err);
+        await this.bot
+          .answerCallbackQuery(query.id, { text: "Something went wrong.", show_alert: true })
+          .catch(() => {});
+      }
+    });
+
+    this.bot.on("photo", async (msg) => {
+      try {
+        await this._handlePhoto(msg);
+      } catch (err) {
+        Logger.error("PHOTO", "Error handling photo", err);
+        await this.bot.sendMessage(msg.chat.id, "❌ Failed to process screenshot. Please try again.");
+      }
+    });
+
+    this.bot.on("message", async (msg) => {
+      if (!msg.text || msg.text.startsWith("/")) return;
+      try {
+        await this._handleText(msg);
+      } catch (err) {
+        Logger.error("TEXT", "Error handling text message", err);
+        await this.bot.sendMessage(msg.chat.id, "❌ Error processing your message.");
+      }
+    });
+
+    this.bot.on("polling_error", (err) => {
+      Logger.warn("POLLING", err.message);
+    });
+  }
+
+  // ── Callback Query Router ─────────────────────────────────────────────────
+  async _handleCallback(query) {
+    const { data, message, from } = query;
+    const chatId = message.chat.id;
+    const telegramId = String(from.id);
+
+    await this.bot.answerCallbackQuery(query.id).catch(() => {});
+
+    if (data === "cancel_flow") {
+      this.adminState.delete(chatId);
+      this.userState.delete(chatId);
+      return this.sendStartMenu(chatId, from.id);
+    }
+
+    // ── Admin Deposit Approve / Reject (works in DM or @tibeb_pre_engineering) ──
+    if (data.startsWith("approve_dep:") || data.startsWith("reject_dep:")) {
+      if (!this.isAdmin(telegramId)) {
+        return this.bot.sendMessage(chatId, "⛔ Only configured admins can approve or reject deposits.");
+      }
+      const isApprove = data.startsWith("approve_dep:");
+      const depositId = data.split(":")[1];
+      return this._processDepositDecision(chatId, message, from, depositId, isApprove);
+    }
+
+    // ── Admin Withdrawal Pay / Reject ──
+    if (data.startsWith("pay_wd:") || data.startsWith("reject_wd:")) {
+      if (!this.isAdmin(telegramId)) return;
+      const isPay = data.startsWith("pay_wd:");
+      const wdId = data.split(":")[1];
+      return this._processWithdrawalDecision(chatId, message, from, wdId, isPay);
+    }
+
+    // ── Admin Menu Actions ──
+    if (data.startsWith("admin_")) {
+      if (!this.isAdmin(telegramId)) {
+        return this.bot.sendMessage(chatId, "⛔ Admin access required.");
+      }
+      if (data === "admin_pending_deposits") return this._showPendingDeposits(chatId);
+      if (data === "admin_pending_withdrawals") return this._showPendingWithdrawals(chatId);
+      if (data === "admin_stats") return this._showStats(chatId);
+      if (data === "admin_draws") return this._showDraws(chatId);
+      if (data === "admin_search_user") {
+        this.adminState.set(chatId, { action: "search_user" });
+        return this.bot.sendMessage(chatId, "🔍 Enter user *email*, *phone*, or *name* to search:", {
+          parse_mode: "Markdown",
+        });
+      }
+    }
+
+    // ── User Menu Actions ──
+    if (data === "clean_history") {
+      return this._cleanHistory(chatId, message.message_id, from.id);
+    }
+
+    if (data === "admin_panel" && this.isAdmin(telegramId)) {
+      return this.sendStartMenu(chatId, from.id, false);
+    }
+
+    if (data === "user_mode") {
+      return this.sendStartMenu(chatId, from.id, true);
+    }
+
+    if (data === "user_winners") {
+      return this._showWinners(chatId);
+    }
+
+    if (data === "user_link") {
+      this.userState.set(chatId, { action: "link_email" });
+      return this.bot.sendMessage(chatId, "📧 Enter the *email address* you registered on ለቡና (Lebuna):", {
+        parse_mode: "Markdown",
+      });
+    }
+
+    if (data === "user_unlink") {
+      await TelegramLink.deleteOne({ telegramId });
+      return this.bot.sendMessage(chatId, "🔓 Your ለቡና (Lebuna) account has been unlinked.", {
+        reply_markup: this.menus.userUnlinked,
+      });
+    }
+
+    if (data === "user_wallet") {
+      const link = await TelegramLink.findOne({ telegramId }).populate("userId");
+      if (!link?.userId) return this.sendStartMenu(chatId, from.id);
+      const deposits = await Deposit.find({ userId: link.userId._id }).sort({ createdAt: -1 }).limit(5);
+      const lines = deposits.length
+        ? deposits.map((d) => `• ${d.amount} ETB (${d.paymentMethod}) — *${d.status}*`).join("\n")
+        : "_No deposits yet._";
+      return this.bot.sendMessage(
+        chatId,
+        `💰 *Wallet Balance:* ${link.userId.walletBalance} ETB\n\n*Recent Deposits:*\n${lines}`,
+        { parse_mode: "Markdown", reply_markup: this.menus.userLinked }
+      );
+    }
+
+    if (data === "user_draws") {
+      return this._showDraws(chatId, true, telegramId);
+    }
+
+    if (data === "user_my_tickets") {
+      return this._showMyTickets(chatId, telegramId);
+    }
+
+    if (data.startsWith("pick_draw:") || data.startsWith("quick_draw:") || data.startsWith("grid_page:")) {
+      const parts = data.split(":");
+      const actionType = parts[0];
+      const drawId = parts[1];
+      const link = await TelegramLink.findOne({ telegramId }).populate("userId");
+      if (!link?.userId) {
+        return this.bot.sendMessage(chatId, "🔗 Please link your ለቡና (Lebuna) account first to play draws.", {
+          reply_markup: this.menus.userUnlinked,
+        });
+      }
+      if (actionType === "quick_draw") {
+        return this._quickPickTicket(chatId, link.userId, drawId);
+      }
+      if (actionType === "grid_page") {
+        const page = Number(parts[2]) || 0;
+        return this._sendNumberGrid(chatId, drawId, page, message.message_id);
+      }
+      this.userState.set(chatId, { action: "buy_ticket_number", drawId, userId: link.userId._id });
+      return this._sendNumberGrid(chatId, drawId, 0);
+    }
+
+    if (data.startsWith("taken_num:")) {
+      const num = data.split(":")[1];
+      return this.bot.sendMessage(chatId, `⚠️ Number *#${num}* is already taken. Please pick an available number.`, {
+        parse_mode: "Markdown",
+      });
+    }
+
+    if (data.startsWith("buy_num:")) {
+      const [, drawId, numStr] = data.split(":");
+      const link = await TelegramLink.findOne({ telegramId }).populate("userId");
+      if (!link?.userId) {
+        return this.bot.sendMessage(chatId, "🔗 Please link your ለቡና (Lebuna) account first.", {
+          reply_markup: this.menus.userUnlinked,
+        });
+      }
+      this.userState.delete(chatId);
+      return this._buyTicket(chatId, link.userId, drawId, Number(numStr));
+    }
+
+    if (data === "user_submit_deposit") {
+      const link = await TelegramLink.findOne({ telegramId }).populate("userId");
+      if (!link?.userId) return this.sendStartMenu(chatId, from.id);
+      this.userState.set(chatId, { action: "deposit_photo" });
+      return this.bot.sendMessage(
+        chatId,
+        `📸 *Submit Payment Screenshot*\n\nTransfer to:\n• Telebirr: \`${CONFIG.TELEBIRR_ACCOUNT}\`\n• CBE: \`${CONFIG.CBE_BANK_ACCOUNT}\`\n\nNow send your *payment screenshot photo* here:`,
+        { parse_mode: "Markdown" }
+      );
+    }
+
+    if (data === "user_quick_screenshot") {
+      this.userState.set(chatId, { action: "quick_screenshot" });
+      return this.bot.sendMessage(
+        chatId,
+        `📸 Send your screenshot photo now and it will be forwarded to ${CONFIG.TARGET_CHANNEL_ID}.`
+      );
+    }
+
+    if (data.startsWith("pay_method:")) {
+      const state = this.userState.get(chatId);
+      if (!state || state.action !== "deposit_method") return;
+      state.paymentMethod = data.split(":")[1];
+      state.action = "deposit_ref";
+      this.userState.set(chatId, state);
+      return this.bot.sendMessage(chatId, "🔖 Enter your *Transaction Reference* (e.g., `TXN123456`):", {
+        parse_mode: "Markdown",
+      });
+    }
+  }
+
+  // ── Photo Handler ─────────────────────────────────────────────────────────
+  async _handlePhoto(msg) {
+    const chatId = msg.chat.id;
+    const telegramId = String(msg.from.id);
+    const photo = msg.photo[msg.photo.length - 1]; // highest resolution
+    const state = this.userState.get(chatId);
+
+    // Quick unlinked screenshot forward to @tibeb_pre_engineering + admins
+    if (state?.action === "quick_screenshot") {
+      this.userState.delete(chatId);
+      const sender = msg.from.username ? `@${msg.from.username}` : msg.from.first_name || telegramId;
+      const caption = `📸 *Screenshot Submitted*\n👤 From: ${sender} (ID: \`${telegramId}\`)${msg.caption ? `\n📝 ${msg.caption}` : ""}`;
+      await this._forwardRawPhoto(photo.file_id, caption);
+      return this.bot.sendMessage(chatId, `✅ Screenshot sent to ${CONFIG.TARGET_CHANNEL_ID}!`);
+    }
+
+    const link = await TelegramLink.findOne({ telegramId }).populate("userId");
+    if (!link?.userId) {
+      // Even if unlinked, forward to channel if they sent a photo directly, and invite them to link
+      const sender = msg.from.username ? `@${msg.from.username}` : msg.from.first_name || telegramId;
+      const caption = `📸 *Screenshot Submitted (Unlinked)*\n👤 From: ${sender} (ID: \`${telegramId}\`)${msg.caption ? `\n📝 ${msg.caption}` : ""}`;
+      await this._forwardRawPhoto(photo.file_id, caption);
+      return this.bot.sendMessage(
+        chatId,
+        `✅ Screenshot forwarded to ${CONFIG.TARGET_CHANNEL_ID}.\n\n💡 Tip: Link your ለቡና (Lebuna) account to have deposits credited automatically!`,
+        { reply_markup: this.menus.userUnlinked }
+      );
+    }
+
+    // Linked user: start or continue deposit flow
+    this.userState.set(chatId, {
+      action: "deposit_amount",
+      fileId: photo.file_id,
+      userId: link.userId._id,
+    });
+    return this.bot.sendMessage(chatId, "💵 Screenshot received! Enter the *deposit amount in ETB* (min 2):");
+  }
+
+  async _forwardRawPhoto(fileId, caption) {
+    const targets = new Set();
+    if (CONFIG.TARGET_CHANNEL_ID) targets.add(CONFIG.TARGET_CHANNEL_ID);
+    for (const adminId of CONFIG.ADMINS) targets.add(adminId);
+
+    for (const target of targets) {
+      try {
+        await this.bot.sendPhoto(target, fileId, { caption, parse_mode: "Markdown" });
+      } catch (err) {
+        Logger.warn("FORWARD", `Failed sending photo to ${target}: ${err.message}`);
+      }
+    }
+  }
+
+  // ── Text Input Handler ────────────────────────────────────────────────────
+  async _handleText(msg) {
+    const chatId = msg.chat.id;
+    const telegramId = String(msg.from.id);
+    const text = msg.text.trim();
+
+    // Admin state
+    const aState = this.adminState.get(chatId);
+    if (aState?.action === "search_user" && this.isAdmin(telegramId)) {
+      this.adminState.delete(chatId);
+      const regex = new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+      const users = await User.find({
+        $or: [{ email: regex }, { phone: regex }, { fullName: regex }],
+      }).limit(5);
+
+      if (!users.length) {
+        return this.bot.sendMessage(chatId, "🔍 No matching users found.", {
+          reply_markup: this.menus.adminMain,
+        });
+      }
+      const lines = users
+        .map(
+          (u) =>
+            `👤 *${u.fullName}*\n📧 ${u.email} | 📱 ${u.phone}\n💰 Wallet: *${u.walletBalance} ETB* | Status: ${u.status}`
+        )
+        .join("\n\n");
+      return this.bot.sendMessage(chatId, lines, {
+        parse_mode: "Markdown",
+        reply_markup: this.menus.adminMain,
+      });
+    }
+
+    // User state
+    const uState = this.userState.get(chatId);
+    if (!uState) return;
+
+    if (uState.action === "link_email") {
+      const emailNormalized = text.toLowerCase();
+      const user = await User.findOne({ emailNormalized });
+      if (!user) {
+        return this.bot.sendMessage(chatId, "❌ No ለቡና (Lebuna) account found with that email. Try again or /start to cancel.");
+      }
+      await TelegramLink.findOneAndUpdate(
+        { telegramId },
+        { telegramId, telegramUsername: msg.from.username || "", userId: user._id },
+        { upsert: true, new: true }
+      );
+      this.userState.delete(chatId);
+      return this.bot.sendMessage(
+        chatId,
+        `✅ Linked to *${user.fullName}* (${user.email})!\n💰 Current Wallet: *${user.walletBalance} ETB*`,
+        { parse_mode: "Markdown", reply_markup: this.menus.userLinked }
+      );
+    }
+
+    if (uState.action === "deposit_amount") {
+      const amount = Number(text);
+      if (!Number.isFinite(amount) || amount < 2 || amount > 100000) {
+        return this.bot.sendMessage(chatId, "❌ Please enter a valid amount between 2 and 100,000 ETB.");
+      }
+      uState.amount = amount;
+      uState.action = "deposit_method";
+      this.userState.set(chatId, uState);
+      return this.bot.sendMessage(chatId, "💳 Select the *payment method*:", {
+        parse_mode: "Markdown",
+        reply_markup: this.menus.paymentMethods,
+      });
+    }
+
+    if (uState.action === "buy_ticket_number") {
+      const selectedNumber = Number(text);
+      if (!Number.isInteger(selectedNumber)) {
+        return this.bot.sendMessage(chatId, "❌ Please enter a valid whole number.");
+      }
+      this.userState.delete(chatId);
+      const user = await User.findById(uState.userId);
+      return this._buyTicket(chatId, user, uState.drawId, selectedNumber);
+    }
+
+    if (uState.action === "deposit_ref") {
+      if (text.length < 3 || text.length > 100) {
+        return this.bot.sendMessage(chatId, "❌ Transaction reference must be 3–100 characters.");
+      }
+      const existing = await Deposit.findOne({ transactionRef: text });
+      if (existing) {
+        return this.bot.sendMessage(chatId, "⚠️ That transaction reference has already been submitted. Enter a different one:");
+      }
+
+      this.userState.delete(chatId);
+      await this.bot.sendMessage(chatId, "⏳ Saving screenshot and notifying admins...");
+
+      const { fullPath, screenshotUrl } = await this._saveTelegramPhoto(uState.fileId);
+      const user = await User.findById(uState.userId);
+      const deposit = await Deposit.create({
+        userId: user._id,
+        amount: uState.amount,
+        paymentMethod: uState.paymentMethod,
+        transactionRef: text,
+        screenshotUrl,
+        status: "PENDING",
+      });
+
+      await this._broadcastDepositToReviewers(deposit, user, fullPath, "Submitted via Telegram Bot");
+      return this.bot.sendMessage(
+        chatId,
+        `✅ *Deposit Submitted!*\n💵 Amount: ${deposit.amount} ETB\n🔖 Ref: \`${deposit.transactionRef}\`\n\nAdmins will review your screenshot shortly.`,
+        { parse_mode: "Markdown", reply_markup: this.menus.userLinked }
+      );
+    }
+  }
+
+  // ── Admin Views & Decisions ───────────────────────────────────────────────
+  async _showPendingDeposits(chatId) {
+    const pending = await Deposit.find({ status: "PENDING" })
+      .populate("userId", "fullName email phone")
+      .sort({ createdAt: 1 })
+      .limit(10);
+
+    if (!pending.length) {
+      return this.bot.sendMessage(chatId, "✅ No pending deposits right now.", {
+        reply_markup: this.menus.adminMain,
+      });
+    }
+
+    for (const dep of pending) {
+      const user = dep.userId || { fullName: "Unknown", email: "-", phone: "-" };
+      const caption = [
+        `📸 *Pending Deposit*`,
+        `👤 ${user.fullName} (${user.email})`,
+        `💵 *${dep.amount} ETB* via ${dep.paymentMethod}`,
+        `🔖 Ref: \`${dep.transactionRef}\``,
+        `🆔 \`${dep._id}\``,
+      ].join("\n");
+
+      const keyboard = {
+        inline_keyboard: [
+          [
+            { text: "✅ Approve", callback_data: `approve_dep:${dep._id}` },
+            { text: "❌ Reject", callback_data: `reject_dep:${dep._id}` },
+          ],
+        ],
+      };
+
+      const filename = path.basename(dep.screenshotUrl || "");
+      const localPath = path.join(UPLOADS_DIR, filename);
+      if (filename && fs.existsSync(localPath)) {
+        await this.bot.sendPhoto(chatId, localPath, { caption, parse_mode: "Markdown", reply_markup: keyboard });
+      } else {
+        await this.bot.sendMessage(chatId, `${caption}\n⚠️ _(Image file not on local disk)_`, {
+          parse_mode: "Markdown",
+          reply_markup: keyboard,
+        });
+      }
+    }
+  }
+
+  async _processDepositDecision(chatId, message, from, depositId, isApprove) {
+    const status = isApprove ? "APPROVED" : "REJECTED";
+    const actorId = await this._getActorAdminUser(from.id);
+
+    const deposit = await Deposit.findOneAndUpdate(
+      { _id: depositId, status: "PENDING" },
+      {
+        $set: {
+          status,
+          adminNote: isApprove ? "Approved via Telegram" : "Rejected via Telegram",
+          reviewedBy: actorId,
+          reviewedAt: new Date(),
+        },
+      },
+      { new: true }
+    );
+
+    if (!deposit) {
+      return this.bot.sendMessage(chatId, `⚠️ Deposit \`${depositId}\` is already processed or not found.`, {
+        parse_mode: "Markdown",
+      });
+    }
+
+    let updatedUser = null;
+    if (isApprove) {
+      updatedUser = await User.findByIdAndUpdate(
+        deposit.userId,
+        { $inc: { walletBalance: deposit.amount } },
+        { new: true }
+      );
+    } else {
+      updatedUser = await User.findById(deposit.userId);
+    }
+
+    await AuditEvent.create({
+      actorId,
+      action: isApprove ? "DEPOSIT_APPROVED" : "DEPOSIT_REJECTED",
+      targetType: "Deposit",
+      targetId: String(deposit._id),
+      metadata: {
+        amount: deposit.amount,
+        transactionRef: deposit.transactionRef,
+        via: "telegram",
+        telegramAdminId: String(from.id),
+      },
+    });
+
+    const badge = isApprove ? "✅ APPROVED" : "❌ REJECTED";
+    const newCaption = `${message.caption || message.text || ""}\n\n*${badge}* by ${from.first_name}`;
+    try {
+      if (message.photo) {
+        await this.bot.editMessageCaption(newCaption, {
+          chat_id: chatId,
+          message_id: message.message_id,
+          parse_mode: "Markdown",
+        });
+      } else {
+        await this.bot.editMessageText(newCaption, {
+          chat_id: chatId,
+          message_id: message.message_id,
+          parse_mode: "Markdown",
+        });
+      }
+    } catch {
+      await this.bot.sendMessage(chatId, `${badge} deposit \`${depositId}\``, { parse_mode: "Markdown" });
+    }
+
+    // Notify linked Telegram user
+    const userLink = await TelegramLink.findOne({ userId: deposit.userId });
+    if (userLink) {
+      const msgText = isApprove
+        ? `🎉 Your deposit of *${deposit.amount} ETB* (Ref: \`${deposit.transactionRef}\`) was *APPROVED*!\n💰 New Balance: *${updatedUser?.walletBalance ?? "-"} ETB*`
+        : `❌ Your deposit of *${deposit.amount} ETB* (Ref: \`${deposit.transactionRef}\`) was *REJECTED*. Please check your screenshot/reference and try again.`;
+      await this.bot.sendMessage(userLink.telegramId, msgText, { parse_mode: "Markdown" }).catch(() => {});
+    }
+  }
+
+  async _showPendingWithdrawals(chatId) {
+    const pending = await Withdrawal.find({ status: "PENDING" })
+      .populate("userId", "fullName email")
+      .sort({ createdAt: 1 })
+      .limit(10);
+
+    if (!pending.length) {
+      return this.bot.sendMessage(chatId, "✅ No pending withdrawals.", {
+        reply_markup: this.menus.adminMain,
+      });
+    }
+
+    for (const wd of pending) {
+      const user = wd.userId || { fullName: "Unknown", email: "-" };
+      const text = [
+        `💸 *Pending Withdrawal*`,
+        `👤 ${user.fullName} (${user.email})`,
+        `💵 *${wd.amount} ETB* via ${wd.payoutMethod}`,
+        `🏦 Account: \`${wd.accountInfo}\``,
+        `🆔 \`${wd._id}\``,
+      ].join("\n");
+
+      await this.bot.sendMessage(chatId, text, {
+        parse_mode: "Markdown",
+        reply_markup: {
+          inline_keyboard: [
+            [
+              { text: "✅ Mark Paid", callback_data: `pay_wd:${wd._id}` },
+              { text: "❌ Reject (Refund)", callback_data: `reject_wd:${wd._id}` },
+            ],
+          ],
+        },
+      });
+    }
+  }
+
+  async _processWithdrawalDecision(chatId, message, from, wdId, isPay) {
+    const status = isPay ? "PAID" : "REJECTED";
+    const actorId = await this._getActorAdminUser(from.id);
+
+    const wd = await Withdrawal.findOneAndUpdate(
+      { _id: wdId, status: "PENDING" },
+      {
+        $set: {
+          status,
+          adminNote: isPay ? "Paid via Telegram" : "Rejected & refunded via Telegram",
+          reviewedBy: actorId,
+          reviewedAt: new Date(),
+        },
+      },
+      { new: true }
+    );
+
+    if (!wd) {
+      return this.bot.sendMessage(chatId, `⚠️ Withdrawal \`${wdId}\` already processed or not found.`, {
+        parse_mode: "Markdown",
+      });
+    }
+
+    if (!isPay) {
+      await User.findByIdAndUpdate(wd.userId, { $inc: { walletBalance: wd.amount } });
+    }
+
+    const badge = isPay ? "✅ PAID" : "❌ REJECTED (REFUNDED)";
+    await this.bot.editMessageText(`${message.text}\n\n*${badge}* by ${from.first_name}`, {
+      chat_id: chatId,
+      message_id: message.message_id,
+      parse_mode: "Markdown",
+    });
+  }
+
+  async _showDraws(chatId, openOnly = false, telegramId = null) {
+    const filter = openOnly ? { status: "OPEN" } : {};
+    const draws = await Draw.find(filter).sort({ createdAt: -1 }).limit(10);
+    if (!draws.length) {
+      return this.bot.sendMessage(chatId, openOnly ? "🎰 No open draws right now." : "🎰 No draws found.");
+    }
+
+    if (!openOnly) {
+      const lines = draws
+        .map(
+          (d) =>
+            `🎰 *${d.title}* [${d.status}]\n💵 Ticket: ${d.ticketPrice} ETB | 🏆 Prize: ${d.prizeAmount} ETB | 🎟️ Sold: ${d.ticketsSold}/${d.maxTickets}${d.winningNumber !== null ? ` | ⭐ Winner: #${d.winningNumber}` : ""}`
+        )
+        .join("\n\n");
+      return this.bot.sendMessage(chatId, lines, { parse_mode: "Markdown" });
+    }
+
+    const link = telegramId ? await TelegramLink.findOne({ telegramId }) : null;
+    for (const d of draws) {
+      const text = [
+        `🎰 *${d.title}*`,
+        `💵 Ticket: *${d.ticketPrice} ETB* | 🏆 Prize: *${d.prizeAmount} ETB*`,
+        `🔢 Numbers: ${d.minNumber}–${d.maxNumber} | 🎟️ Sold: ${d.ticketsSold}/${d.maxTickets}`,
+      ].join("\n");
+
+      const reply_markup = link
+        ? {
+            inline_keyboard: [
+              [
+                { text: "🎯 Pick Number", callback_data: `pick_draw:${d._id}` },
+                { text: "⚡ Quick Pick", callback_data: `quick_draw:${d._id}` },
+              ],
+            ],
+          }
+        : undefined;
+
+      await this.bot.sendMessage(chatId, text, { parse_mode: "Markdown", reply_markup });
+    }
+
+    if (!link) {
+      await this.bot.sendMessage(chatId, "💡 Link your ለቡና (Lebuna) account to buy tickets directly here!", {
+        reply_markup: this.menus.userUnlinked,
+      });
+    }
+  }
+
+  async _sendNumberGrid(chatId, drawId, page = 0, editMessageId = null) {
+    const draw = await Draw.findById(drawId);
+    if (!draw || draw.status !== "OPEN") {
+      return this.bot.sendMessage(chatId, "⚠️ This draw is no longer open.");
+    }
+
+    const takenDocs = await Ticket.find({ drawId: draw._id }).select("selectedNumber -_id");
+    const takenSet = new Set(takenDocs.map((t) => t.selectedNumber));
+
+    const pageSize = 25;
+    const totalNumbers = draw.maxNumber - draw.minNumber + 1;
+    const totalPages = Math.max(1, Math.ceil(totalNumbers / pageSize));
+    const safePage = Math.max(0, Math.min(page, totalPages - 1));
+
+    const startNum = draw.minNumber + safePage * pageSize;
+    const endNum = Math.min(draw.maxNumber, startNum + pageSize - 1);
+
+    const rows = [];
+    let currentRow = [];
+    for (let n = startNum; n <= endNum; n += 1) {
+      const isTaken = takenSet.has(n);
+      currentRow.push({
+        text: isTaken ? `❌ ${n}` : `${n}`,
+        callback_data: isTaken ? `taken_num:${n}` : `buy_num:${draw._id}:${n}`,
+      });
+      if (currentRow.length === 5) {
+        rows.push(currentRow);
+        currentRow = [];
+      }
+    }
+    if (currentRow.length > 0) rows.push(currentRow);
+
+    const navRow = [];
+    if (safePage > 0) {
+      navRow.push({ text: "⬅️ Prev", callback_data: `grid_page:${draw._id}:${safePage - 1}` });
+    }
+    navRow.push({ text: `⚡ Quick Pick`, callback_data: `quick_draw:${draw._id}` });
+    if (safePage < totalPages - 1) {
+      navRow.push({ text: "Next ➡️", callback_data: `grid_page:${draw._id}:${safePage + 1}` });
+    }
+    rows.push(navRow);
+
+    const text = `🎯 *${draw.title}*\n💵 Ticket: *${draw.ticketPrice} ETB* | 🏆 Prize: *${draw.prizeAmount} ETB*\nShowing numbers *${startNum}–${endNum}* (Page ${safePage + 1}/${totalPages})\nTap a number below (❌ = taken) or type a number:`;
+
+    if (editMessageId) {
+      return this.bot.editMessageText(text, {
+        chat_id: chatId,
+        message_id: editMessageId,
+        parse_mode: "Markdown",
+        reply_markup: { inline_keyboard: rows },
+      });
+    }
+
+    return this.bot.sendMessage(chatId, text, {
+      parse_mode: "Markdown",
+      reply_markup: { inline_keyboard: rows },
+    });
+  }
+
+  async _quickPickTicket(chatId, user, drawId) {
+    const draw = await Draw.findById(drawId);
+    if (!draw || draw.status !== "OPEN") {
+      return this.bot.sendMessage(chatId, "⚠️ This draw is not open.");
+    }
+    const takenDocs = await Ticket.find({ drawId: draw._id }).select("selectedNumber -_id");
+    const takenSet = new Set(takenDocs.map((t) => t.selectedNumber));
+    const available = [];
+    for (let n = draw.minNumber; n <= draw.maxNumber; n += 1) {
+      if (!takenSet.has(n)) available.push(n);
+    }
+    if (!available.length) {
+      return this.bot.sendMessage(chatId, "⚠️ Sorry, all numbers in this draw are sold out!");
+    }
+    const selectedNumber = available[crypto.randomInt(0, available.length)];
+    return this._buyTicket(chatId, user, drawId, selectedNumber);
+  }
+
+  async _buyTicket(chatId, user, drawId, selectedNumber) {
+    const draw = await Draw.findById(drawId);
+    const now = new Date();
+    if (!draw || draw.status !== "OPEN" || now < draw.opensAt || now > draw.closesAt) {
+      return this.bot.sendMessage(chatId, "⚠️ This draw is not currently open for tickets.");
+    }
+    if (selectedNumber < draw.minNumber || selectedNumber > draw.maxNumber) {
+      return this.bot.sendMessage(
+        chatId,
+        `❌ Number must be between ${draw.minNumber} and ${draw.maxNumber}.`
+      );
+    }
+
+    const debitedUser = await User.findOneAndUpdate(
+      { _id: user._id, walletBalance: { $gte: draw.ticketPrice } },
+      { $inc: { walletBalance: -draw.ticketPrice } },
+      { new: true }
+    );
+    if (!debitedUser) {
+      return this.bot.sendMessage(
+        chatId,
+        `❌ Insufficient balance. You need *${draw.ticketPrice} ETB* (Current: ${user.walletBalance} ETB).\nSend a deposit screenshot to top up!`,
+        { parse_mode: "Markdown", reply_markup: this.menus.userLinked }
+      );
+    }
+
+    const reservedDraw = await Draw.findOneAndUpdate(
+      {
+        _id: draw._id,
+        status: "OPEN",
+        opensAt: { $lte: now },
+        closesAt: { $gte: now },
+        ticketsSold: { $lt: draw.maxTickets },
+      },
+      { $inc: { ticketsSold: 1 } },
+      { new: true }
+    );
+    if (!reservedDraw) {
+      await User.updateOne({ _id: user._id }, { $inc: { walletBalance: draw.ticketPrice } });
+      return this.bot.sendMessage(chatId, "⚠️ Draw is closed or sold out. Your balance was not charged.");
+    }
+
+    try {
+      const ticketCode = `2B-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+      const ticket = await Ticket.create({
+        drawId: draw._id,
+        userId: user._id,
+        selectedNumber,
+        pricePaid: draw.ticketPrice,
+        ticketCode,
+      });
+      return this.bot.sendMessage(
+        chatId,
+        `🎟️ *Ticket Purchased!*\n🎰 Draw: *${draw.title}*\n🔢 Number: *#${ticket.selectedNumber}*\n🔖 Code: \`${ticket.ticketCode}\`\n💰 Remaining Wallet: *${debitedUser.walletBalance} ETB*`,
+        { parse_mode: "Markdown", reply_markup: this.menus.userLinked }
+      );
+    } catch (err) {
+      await Draw.updateOne({ _id: draw._id }, { $inc: { ticketsSold: -1 } });
+      await User.updateOne({ _id: user._id }, { $inc: { walletBalance: draw.ticketPrice } });
+      if (err?.code === 11000) {
+        return this.bot.sendMessage(
+          chatId,
+          `⚠️ Number *#${selectedNumber}* is already taken! Please pick another number or use Quick Pick.`,
+          { parse_mode: "Markdown" }
+        );
+      }
+      throw err;
+    }
+  }
+
+  async _showMyTickets(chatId, telegramId) {
+    const link = await TelegramLink.findOne({ telegramId });
+    if (!link?.userId) return this.sendStartMenu(chatId, telegramId);
+    const tickets = await Ticket.find({ userId: link.userId })
+      .populate("drawId", "title status winningNumber")
+      .sort({ createdAt: -1 })
+      .limit(10);
+
+    if (!tickets.length) {
+      return this.bot.sendMessage(chatId, "🎟️ You haven't bought any tickets yet.", {
+        reply_markup: this.menus.userLinked,
+      });
+    }
+    const lines = tickets
+      .map((t) => {
+        const title = t.drawId?.title || "Draw";
+        const win = t.drawId?.winningNumber != null ? ` (Winner: #${t.drawId.winningNumber})` : "";
+        return `🎟️ *${title}* — *#${t.selectedNumber}* [${t.status}]${win}\n🔖 \`${t.ticketCode}\``;
+      })
+      .join("\n\n");
+    return this.bot.sendMessage(chatId, lines, {
+      parse_mode: "Markdown",
+      reply_markup: this.menus.userLinked,
+    });
+  }
+
+  async _showWinners(chatId) {
+    const published = await Draw.find({ status: "PUBLISHED" }).sort({ updatedAt: -1 }).limit(5);
+    if (!published.length) {
+      return this.bot.sendMessage(chatId, "🏆 No published draw results yet.");
+    }
+    const lines = await Promise.all(
+      published.map(async (d) => {
+        let winnerName = "No winner";
+        if (d.winningNumber != null) {
+          const wt = await Ticket.findOne({ drawId: d._id, selectedNumber: d.winningNumber }).populate(
+            "userId",
+            "fullName"
+          );
+          if (wt?.userId?.fullName) winnerName = wt.userId.fullName;
+        }
+        return `🏆 *${d.title}*\n⭐ Winning Number: *#${d.winningNumber ?? "-"}* | 👤 Winner: *${winnerName}*\n💰 Prize: *${d.prizeAmount} ETB*`;
+      })
+    );
+    return this.bot.sendMessage(chatId, lines.join("\n\n"), { parse_mode: "Markdown" });
+  }
+
+  async _showStats(chatId) {
+    const [totalUsers, walletAgg, pendingDeps, approvedAgg, pendingWds, openDraws] = await Promise.all([
+      User.countDocuments(),
+      User.aggregate([{ $group: { _id: null, total: { $sum: "$walletBalance" } } }]),
+      Deposit.countDocuments({ status: "PENDING" }),
+      Deposit.aggregate([
+        { $match: { status: "APPROVED" } },
+        { $group: { _id: null, count: { $sum: 1 }, total: { $sum: "$amount" } } },
+      ]),
+      Withdrawal.countDocuments({ status: "PENDING" }),
+      Draw.countDocuments({ status: "OPEN" }),
+    ]);
+
+    const text = [
+      "📊 *ለቡና (Lebuna) Platform Stats*",
+      `👥 Total Users: *${totalUsers}*`,
+      `💰 Total Wallet Balances: *${walletAgg[0]?.total || 0} ETB*`,
+      `📸 Pending Deposits: *${pendingDeps}*`,
+      `✅ Approved Deposits: *${approvedAgg[0]?.count || 0}* (${approvedAgg[0]?.total || 0} ETB)`,
+      `💸 Pending Withdrawals: *${pendingWds}*`,
+      `🎰 Open Draws: *${openDraws}*`,
+    ].join("\n");
+
+    return this.bot.sendMessage(chatId, text, {
+      parse_mode: "Markdown",
+      reply_markup: this.menus.adminMain,
+    });
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BOOTSTRAP
+// ─────────────────────────────────────────────────────────────────────────────
+const bot = new TwoBirrBot();
+bot.start().catch((err) => {
+  Logger.error("BOOT", "Fatal startup error", err);
+  process.exit(1);
+});

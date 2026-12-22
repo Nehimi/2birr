@@ -7,6 +7,7 @@ import { User } from "../models/User.js";
 import { requireAuth } from "../middleware/auth.js";
 import { uploadDepositScreenshot } from "../middleware/upload.js";
 import { AppError, ErrorCodes } from "../utils/errors.js";
+import { notifyTelegramDeposit } from "../services/telegramService.js";
 
 const router = express.Router();
 
@@ -70,6 +71,12 @@ router.post(
         screenshotUrl: `/uploads/deposits/${req.file.filename}`,
         status: "PENDING"
       });
+
+      notifyTelegramDeposit({
+        deposit,
+        user: req.user,
+        filePath: req.file.path
+      }).catch(() => {});
 
       return res.status(201).json({ deposit });
     } catch (err) {

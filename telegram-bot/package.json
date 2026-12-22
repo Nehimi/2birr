@@ -1,0 +1,16 @@
+{
+  "name": "lebuna-telegram-bot",
+  "version": "1.0.0",
+  "description": "Telegram Admin & Screenshot Verification Bot for ለቡና (Lebuna)",
+  "type": "module",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js",
+    "dev": "node --watch bot.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "mongoose": "^8.9.5",
+    "node-telegram-bot-api": "^0.66.0"
+  }
+}
