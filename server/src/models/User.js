@@ -11,19 +11,14 @@ const userSchema = new mongoose.Schema(
     },
     email: {
       type: String,
-      required: true,
-      trim: true
-    },
-    emailNormalized: {
-      type: String,
-      required: true,
-      unique: true,
-      lowercase: true,
-      trim: true
+      trim: true,
+      default: ""
     },
     phone: {
       type: String,
       required: true,
+      unique: true,
+      index: true,
       trim: true,
       maxlength: 20
     },
@@ -50,9 +45,5 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
-
-export function normalizeEmail(email) {
-  return String(email || "").trim().toLowerCase();
-}
 
 export const User = mongoose.model("User", userSchema);

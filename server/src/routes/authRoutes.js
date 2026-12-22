@@ -1,7 +1,7 @@
 import express from "express";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { User, normalizeEmail } from "../models/User.js";
+import { User } from "../models/User.js";
 import { requireAuth, signAuthToken, setAuthCookie, clearAuthCookie } from "../middleware/auth.js";
 import { AppError, ErrorCodes } from "../utils/errors.js";
 
@@ -9,21 +9,23 @@ const router = express.Router();
 
 const registerSchema = z.object({
   fullName: z.string().trim().min(2, "Full name must be at least 2 characters.").max(80),
-  email: z.string().trim().email("Valid email address is required."),
   phone: z.string().trim().regex(/^(?:\+251|251|0)?[97]\d{8}$/, "Valid Ethiopian phone number is required (e.g., 0911223344)."),
   password: z.string().min(8, "Password must be at least 8 characters.").max(128)
 });
 
 const loginSchema = z.object({
-  email: z.string().trim().email("Valid email address is required."),
+  phone: z.string().trim().optional(),
+  email: z.string().trim().optional(),
+  identifier: z.string().trim().optional(),
   password: z.string().min(1, "Password is required.")
+}).refine((data) => data.phone || data.email || data.identifier, {
+  message: "Phone or email is required."
 });
 
 function toSafeUser(user) {
   return {
     id: String(user._id),
     fullName: user.fullName,
-    email: user.email,
     phone: user.phone,
     role: user.role,
     walletBalance: user.walletBalance,
@@ -46,19 +48,16 @@ router.post("/register", async (req, res, next) => {
       );
     }
 
-    const { fullName, email, phone, password } = parsed.data;
-    const emailNormalized = normalizeEmail(email);
+    const { fullName, phone, password } = parsed.data;
 
-    const existing = await User.findOne({ emailNormalized });
-    if (existing) {
-      return next(new AppError(409, ErrorCodes.DUPLICATE_EMAIL, "An account with this email already exists."));
+    const existingPhone = await User.findOne({ phone });
+    if (existingPhone) {
+      return next(new AppError(409, ErrorCodes.DUPLICATE_EMAIL, "An account with this phone number already exists."));
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
     const user = await User.create({
       fullName,
-      email: email.trim(),
-      emailNormalized,
       phone,
       passwordHash,
       role: "user",
@@ -78,14 +77,17 @@ router.post("/login", async (req, res, next) => {
   try {
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {
-      return next(new AppError(400, ErrorCodes.VALIDATION_ERROR, "Email and password are required."));
+      return next(new AppError(400, ErrorCodes.VALIDATION_ERROR, "Phone/email and password are required."));
     }
 
-    const emailNormalized = normalizeEmail(parsed.data.email);
-    const user = await User.findOne({ emailNormalized }).select("+passwordHash");
+    const { phone, email, identifier } = parsed.data;
+    const loginKey = phone || email || identifier;
+    const query = loginKey.includes("@") ? { email: loginKey } : { phone: loginKey };
+
+    const user = await User.findOne(query).select("+passwordHash");
 
     if (!user || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
-      return next(new AppError(401, ErrorCodes.UNAUTHENTICATED, "Invalid email or password."));
+      return next(new AppError(401, ErrorCodes.UNAUTHENTICATED, "Invalid phone/email or password."));
     }
 
     if (user.status !== "active") {

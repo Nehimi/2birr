@@ -23,15 +23,15 @@ export function AuthProvider({ children }) {
     refreshUser();
   }, [refreshUser]);
 
-  const login = async (email, password) => {
-    const data = await api.login({ email, password });
+  const login = async (phone, password) => {
+    const data = await api.login({ phone, password });
     setAuthToken(data.token);
     setUser(data.user);
     return data.user;
   };
 
-  const register = async (fullName, email, phone, password) => {
-    const data = await api.register({ fullName, email, phone, password });
+  const register = async (fullName, phone, password) => {
+    const data = await api.register({ fullName, phone, password });
     setAuthToken(data.token);
     setUser(data.user);
     return data.user;
