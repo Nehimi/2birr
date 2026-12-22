@@ -33,8 +33,7 @@ function Layout({ children }) {
       <header className="topbar">
         <div className="container topbar-inner">
           <Link to="/" className="brand">
-            <span className="brand-badge">2Birr</span>
-            <span>.com</span>
+            <span className="brand-badge">ለቡና</span>
           </Link>
 
           <nav className="desktop-nav">

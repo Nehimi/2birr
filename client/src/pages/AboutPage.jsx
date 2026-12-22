@@ -11,11 +11,11 @@ export default function AboutPage() {
         </div>
 
         <h1 style={{ fontSize: "1.8rem", fontWeight: 800, letterSpacing: "-0.02em" }}>
-          ስለ <span style={{ color: "var(--primary)" }}>2Birr.com</span> እና የደህንነት ዋስትናችን
+          ስለ <span style={{ color: "var(--primary)" }}>ለቡና</span> እና የደህንነት ዋስትናችን
         </h1>
 
         <p style={{ color: "var(--text)", lineHeight: "1.7", fontSize: "1.02rem" }}>
-          <strong>2Birr.com</strong> በኢትዮጵያ ውስጥ በዝቅተኛ ዋጋ (በ 2 ብር ብቻ) የሚደረጉ የዕድል መደቦችን ግልጽ፣ ፍትሃዊ እና አስተማማኝ በሆነ መንገድ ለማቅረብ የተዘጋጀ መድረክ ነው። ተጠቃሚዎቻችን በስርዓቱ ላይ ሙሉ እምነት እንዲኖራቸው የደህንነት እና የታማኝነት እርምጃዎችን በልዩ ትኩረት ገንብተናል።
+          <strong>ለቡና</strong> በኢትዮጵያ ውስጥ በዝቅተኛ ዋጋ (በ 2 ብር ብቻ) የሚደረጉ የዕድል መደቦችን ግልጽ፣ ፍትሃዊ እና አስተማማኝ በሆነ መንገድ ለማቅረብ የተዘጋጀ መድረክ ነው። ተጠቃሚዎቻችን በስርዓቱ ላይ ሙሉ እምነት እንዲኖራቸው የደህንነት እና የታማኝነት እርምጃዎችን በልዩ ትኩረት ገንብተናል።
         </p>
 
         <hr style={{ border: "none", borderTop: "1px solid var(--border)" }} />
@@ -23,7 +23,7 @@ export default function AboutPage() {
         {/* Trust & Security Section */}
         <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           <h2 style={{ fontSize: "1.3rem", color: "var(--primary)", display: "flex", alignItems: "center", gap: "8px" }}>
-            <Lock size={22} /> ለምን 2Birr.com ን ማመን ይቻላል? (የታማኝነት ዋስትና)
+            <Lock size={22} /> ለምን ለቡና ን ማመን ይቻላል? (የታማኝነት ዋስትና)
           </h2>
 
           <div className="card" style={{ background: "var(--surface-2)", border: "1px solid var(--border)", padding: "18px", gap: "10px" }}>

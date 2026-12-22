@@ -58,7 +58,7 @@ export default function AuthPage() {
           </button>
         </div>
 
-        <h2>{mode === "login" ? "እንኳን ደህና መጡ" : "ወደ 2Birr.com ይቀላቀሉ"}</h2>
+        <h2>{mode === "login" ? "እንኳን ደህና መጡ" : "ወደ ለቡና ይቀላቀሉ"}</h2>
         {error && <div className="alert alert-error">{error}</div>}
 
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
