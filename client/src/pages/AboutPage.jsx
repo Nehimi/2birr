@@ -66,8 +66,8 @@ const STEPS = [
   },
   {
     id: 4,
-    title: "ያሸንፉ እና ሽልማትዎን ያውጡ",
-    short: "4. ሽልማት ያውጡ",
+    title: "ያሸንፉ እና ሽልማትዎን ይውሰዱ",
+    short: "4. ሽልማት ይውሰዱ",
     icon: Trophy,
     color: "#a855f7",
     description:
