@@ -1391,12 +1391,12 @@ class TwoBirrBot {
     const draw = await Draw.findById(drawId);
     const now = new Date();
     if (!draw || draw.status !== "OPEN" || now < draw.opensAt || now > draw.closesAt) {
-      return this.bot.sendMessage(chatId, "⚠️ This draw is not currently open for tickets.");
+      return this.bot.sendMessage(chatId, "⚠️ ይህ የዕድል መደብ ለቲኬት ግዢ ክፍት አይደለም።");
     }
     if (selectedNumber < draw.minNumber || selectedNumber > draw.maxNumber) {
       return this.bot.sendMessage(
         chatId,
-        `❌ Number must be between ${draw.minNumber} and ${draw.maxNumber}.`
+        `❌ ቁጥሩ ከ ${draw.minNumber} እስከ ${draw.maxNumber} መካከል መሆን አለበት።`
       );
     }
 
@@ -1408,7 +1408,7 @@ class TwoBirrBot {
     if (!debitedUser) {
       return this.bot.sendMessage(
         chatId,
-        `❌ Insufficient balance. You need *${draw.ticketPrice} ETB* (Current: ${user.walletBalance} ETB).\nSend a deposit screenshot to top up!`,
+        `❌ የኪስ ቦርሳ ቀሪ ሂሳብዎ በቂ አይደለም። ቲኬት ለመግዛት *${draw.ticketPrice} ብር* ያስፈልጋል (አሁን ያለዎት: ${user.walletBalance} ብር)።\nእባክዎ የኪስ ቦርሳዎን ይሙሉ!`,
         { parse_mode: "Markdown", reply_markup: this.menus.userLinked }
       );
     }
@@ -1426,7 +1426,7 @@ class TwoBirrBot {
     );
     if (!reservedDraw) {
       await User.updateOne({ _id: user._id }, { $inc: { walletBalance: draw.ticketPrice } });
-      return this.bot.sendMessage(chatId, "⚠️ Draw is closed or sold out. Your balance was not charged.");
+      return this.bot.sendMessage(chatId, "⚠️ የዕድል መደቡ ተዘግቷል ወይም ቲኬቱ አልቋል። ገንዘብዎ አልተቀነሰም።");
     }
 
     try {
@@ -1440,7 +1440,7 @@ class TwoBirrBot {
       });
       return this.bot.sendMessage(
         chatId,
-        `🎟️ *Ticket Purchased!*\n🎰 Draw: *${draw.title}*\n🔢 Number: *#${ticket.selectedNumber}*\n🔖 Code: \`${ticket.ticketCode}\`\n💰 Remaining Wallet: *${debitedUser.walletBalance} ETB*`,
+        `🎟️ *ቲኬትዎ በተሳካ ሁኔታ ተገዝቷል!*\n🎰 የዕድል መደብ፡ *${escapeMarkdown(draw.title)}*\n🔢 የተመረጠው ቁጥር፡ *#${ticket.selectedNumber}*\n🔖 የቲኬት ኮድ፡ \`${ticket.ticketCode}\`\n💰 የቀረ የኪስ ቦርሳ፡ *${debitedUser.walletBalance} ብር*`,
         { parse_mode: "Markdown", reply_markup: this.menus.userLinked }
       );
     } catch (err) {
@@ -1449,7 +1449,7 @@ class TwoBirrBot {
       if (err?.code === 11000) {
         return this.bot.sendMessage(
           chatId,
-          `⚠️ Number *#${selectedNumber}* is already taken! Please pick another number or use Quick Pick.`,
+          `⚠️ ቁጥር *#${selectedNumber}* አስቀድሞ ተይዟል! እባክዎ ሌላ ቁጥር ይምረጡ።`,
           { parse_mode: "Markdown" }
         );
       }
