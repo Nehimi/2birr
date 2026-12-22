@@ -68,14 +68,15 @@ router.post(
         amount: parsed.data.amount,
         paymentMethod: parsed.data.paymentMethod,
         transactionRef: parsed.data.transactionRef,
-        screenshotUrl: `/uploads/deposits/${req.file.filename}`,
+        screenshotUrl: "telegram-cloud",
         status: "PENDING"
       });
 
       notifyTelegramDeposit({
         deposit,
         user: req.user,
-        filePath: req.file.path
+        fileBuffer: req.file.buffer,
+        fileName: req.file.originalname
       }).catch(() => {});
 
       return res.status(201).json({ deposit });

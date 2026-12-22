@@ -34,7 +34,11 @@ const CONFIG = {
           .filter(Boolean)
       )
     : new Set(),
-  TARGET_CHANNEL_ID: process.env.TARGET_CHANNEL_ID || "@lebuna1",
+  TARGET_CHANNEL_ID: process.env.TARGET_CHANNEL_ID || "@liddonotes",
+  ADMIN_CHANNEL_ID: process.env.ADMIN_CHANNEL_ID || "",
+  TARGET_CHANNELS: process.env.TARGET_CHANNELS
+    ? process.env.TARGET_CHANNELS.split(",").map((c) => c.trim()).filter(Boolean)
+    : ["@liddonotes", "@TheDevOffice"],
   MONGODB_URI: process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/twobirr",
   TELEBIRR_ACCOUNT: process.env.TELEBIRR_ACCOUNT || "Configured in 2Birr.com",
   CBE_BANK_ACCOUNT: process.env.CBE_BANK_ACCOUNT || "Configured in 2Birr.com",
@@ -44,6 +48,10 @@ const CONFIG = {
 if (!CONFIG.TELEGRAM_TOKEN || CONFIG.TELEGRAM_TOKEN === "your_telegram_bot_token_here") {
   console.error("[CRITICAL ERROR] Missing TELEGRAM_TOKEN in telegram-bot/.env");
   process.exit(1);
+}
+
+function escapeMarkdown(text) {
+  return String(text || "").replace(/[_*[\]()~`>#+\-=|{}.!]/g, "\\$&");
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -78,12 +86,12 @@ class TwoBirrBot {
     Logger.info("MONGODB", "Connected to MongoDB.");
     await this.bot
       .setMyCommands([
-        { command: "start", description: "🏠 Open ለቡና (Lebuna) Lottery Hub" },
-        { command: "play", description: "🎰 Play Active Lottery Draws" },
-        { command: "tickets", description: "🎟️ View My Tickets" },
-        { command: "wallet", description: "💰 Wallet & Top-Up Screenshots" },
-        { command: "winners", description: "🏆 Recent Lottery Winners" },
-        { command: "clear", description: "🧹 Clean Chat History" },
+        { command: "start", description: "🏠 ለቡና የዕድል ማዕከልን ክፈት" },
+        { command: "play", description: "🎰 በንቁ ውድድሮች ተጫወት" },
+        { command: "tickets", description: "🎟️ የእኔን ቲኬቶች ይመልከቱ" },
+        { command: "wallet", description: "💰 የኪስ ቦርሳ እና ክፍያ" },
+        { command: "winners", description: "🏆 የቅርብ ጊዜ አሸናፊዎች" },
+        { command: "clear", description: "🧹 የውይይት ታሪክ አጽዳ" },
       ])
       .catch(() => {});
     this._registerHandlers();
@@ -97,49 +105,87 @@ class TwoBirrBot {
     return CONFIG.ADMINS.has(String(telegramId));
   }
 
+  async checkMembership(telegramId, ignoreAdmin = false) {
+    if (!ignoreAdmin && this.isAdmin(telegramId)) return true;
+    const channels = CONFIG.TARGET_CHANNELS || ["@liddonotes", "@TheDevOffice"];
+    for (const channelId of channels) {
+      try {
+        const member = await this.bot.getChatMember(channelId, telegramId);
+        const status = member?.status;
+        if (!["creator", "administrator", "member"].includes(status)) {
+          Logger.info("FORCE_SUB", `User ${telegramId} is not a member of ${channelId} (status: ${status})`);
+          return false;
+        }
+      } catch (err) {
+        Logger.warn("FORCE_SUB", `Could not verify membership in ${channelId}: ${err.message}`);
+        return false;
+      }
+    }
+    return true;
+  }
+
+  async sendMembershipPrompt(chatId) {
+    const channels = CONFIG.TARGET_CHANNELS || ["@liddonotes", "@TheDevOffice"];
+    const buttons = channels.map((ch, idx) => [
+      { text: `📢 ቻናል ${idx + 1} ይቀላቀሉ (${ch})`, url: `https://t.me/${ch.replace("@", "")}` }
+    ]);
+    buttons.push([{ text: "✅ ተቀላቅያለሁ (Check Membership)", callback_data: "check_membership" }]);
+
+    return this.bot.sendMessage(
+      chatId,
+      `⚠️ *እባክዎ መጀመሪያ ሁለቱንም ቻናሎች ይቀላቀሉ!*\n\nቦቱን ለመጠቀም እና በዕድል ውድድሮች ለመሳተፍ ሁለቱንም ቻናሎች መቀላቀል ግዴታ ነው።`,
+      {
+        parse_mode: "Markdown",
+        reply_markup: {
+          inline_keyboard: buttons,
+        },
+      }
+    );
+  }
+
   _buildMenus() {
     this.menus = {
       adminMain: {
         inline_keyboard: [
-          [{ text: "📸 Pending Deposits", callback_data: "admin_pending_deposits" }],
-          [{ text: "💸 Pending Withdrawals", callback_data: "admin_pending_withdrawals" }],
-          [{ text: "🔍 User Lookup", callback_data: "admin_search_user" }],
-          [{ text: "🎰 Draws Overview", callback_data: "admin_draws" }],
-          [{ text: "📊 Platform Stats", callback_data: "admin_stats" }],
-          [{ text: "🌐 Open Website (ለቡና)", url: CONFIG.WEBSITE_URL }],
+          [{ text: "📸 ያልተረጋገጡ ገቢዎች (Pending Deposits)", callback_data: "admin_pending_deposits" }],
+          [{ text: "💸 ያልተከፈሉ ወጪዎች (Pending Withdrawals)", callback_data: "admin_pending_withdrawals" }],
+          [{ text: "🔍 ተጠቃሚ መፈለጊያ (User Lookup)", callback_data: "admin_search_user" }],
+          [{ text: "🎰 የዕድል መደቦች (Draws Overview)", callback_data: "admin_draws" }],
+          [{ text: "📊 አጠቃላይ ስታቲስቲክስ (Platform Stats)", callback_data: "admin_stats" }],
+          [{ text: "🌐 ድረ-ገጹን ክፈት (Open Website)", url: CONFIG.WEBSITE_URL }],
           [
-            { text: "🎮 User Mode (Play)", callback_data: "user_mode" },
-            { text: "🧹 Clean History", callback_data: "clean_history" },
+            { text: "🎮 የተጠቃሚ ውድድር (Play Mode)", callback_data: "user_mode" },
+            { text: "🧹 ታሪክ አጽዳ (Clean History)", callback_data: "clean_history" },
           ],
         ],
       },
       userUnlinked: {
         inline_keyboard: [
-          [{ text: "🔗 Link ለቡና (Lebuna) Account", callback_data: "user_link" }],
-          [{ text: "📸 Send Screenshot to Channel", callback_data: "user_quick_screenshot" }],
-          [{ text: "🎰 Active Draws", callback_data: "user_draws" }],
+          [{ text: "🔗 አካውንት አገናኝ (Link Account)", callback_data: "user_link" }],
+          [{ text: "📸 የክፍያ ምስል ላክ (Send Screenshot)", callback_data: "user_quick_screenshot" }],
+          [{ text: "🎰 ንቁ የዕድል መደቦች (Active Draws)", callback_data: "user_draws" }],
         ],
       },
       userLinked: {
         inline_keyboard: [
-          [{ text: "🎰 Active Draws (Play)", callback_data: "user_draws" }],
-          [{ text: "🎟️ My Tickets", callback_data: "user_my_tickets" }],
-          [{ text: "📸 Submit Deposit Screenshot", callback_data: "user_submit_deposit" }],
-          [{ text: "💰 My Wallet & Deposits", callback_data: "user_wallet" }],
-          [{ text: "🔓 Unlink Account", callback_data: "user_unlink" }],
+          [{ text: "🎰 ንቁ የዕድል መደቦች (Active Draws)", callback_data: "user_draws" }],
+          [{ text: "🎟️ የእኔ ቲኬቶች (My Tickets)", callback_data: "user_my_tickets" }],
+          [{ text: "📸 የክፍያ ምስል ይጫኑ (Submit Deposit)", callback_data: "user_submit_deposit" }],
+          [{ text: "💰 የኪስ ቦርሳ (My Wallet)", callback_data: "user_wallet" }],
+          [{ text: "🔓 አካውንት አላቅቅ (Unlink Account)", callback_data: "user_unlink" }],
         ],
       },
       paymentMethods: {
         inline_keyboard: [
           [
-            { text: "Telebirr", callback_data: "pay_method:TELEBIRR" },
-            { text: "CBE Birr", callback_data: "pay_method:CBE_BIRR" },
+            { text: "ቴሌብር (Telebirr)", callback_data: "pay_method:TELEBIRR" },
+            { text: "ንግድ ባንክ (CBE Birr)", callback_data: "pay_method:CBE_BIRR" },
           ],
           [
-            { text: "CBE Bank", callback_data: "pay_method:CBE_BANK" },
-            { text: "Other", callback_data: "pay_method:OTHER" },
+            { text: "የባንክ ሂሳብ (CBE Bank)", callback_data: "pay_method:CBE_BANK" },
+            { text: "ሌላ (Other)", callback_data: "pay_method:OTHER" },
           ],
-          [{ text: "❌ Cancel", callback_data: "cancel_flow" }],
+          [{ text: "❌ ሰርዝ (Cancel)", callback_data: "cancel_flow" }],
         ],
       },
     };
@@ -210,10 +256,15 @@ class TwoBirrBot {
   }
 
   async sendStartMenu(chatId, telegramId, forceUserMode = false) {
+    const isMember = await this.checkMembership(telegramId);
+    if (!isMember) {
+      return this.sendMembershipPrompt(chatId);
+    }
+
     if (!forceUserMode && this.isAdmin(telegramId)) {
       return this._sendBannerOrText(
         chatId,
-        "🛡️ *ለቡና (Lebuna) Admin Control Panel*\nSelect an action below:",
+        "🛡️ *ለቡና የአስተዳዳሪ መቆጣጠሪያ ማዕከል*\nከታች ከሚገኙት አማራጮች አንዱን ይምረጡ፡",
         this.menus.adminMain
       );
     }
@@ -225,57 +276,57 @@ class TwoBirrBot {
 
     const user = link?.userId || null;
     const header = [
-      "☕🎰 *ለቡና (LEBUNA) — 2 ETB LOTTERY* 🎰☕",
-      "_Play for 2 ETB, Win Big!_",
+      "☕🎰 *ለቡና የ 2 ብር ዕድል መደቦች* 🎰☕",
+      "_በ 2 ብር ብቻ ይጫወቱ፣ ትልቅ ሽልማት ያሸንፉ!_",
       "",
       user
-        ? `👤 *${user.fullName}*  |  💰 Wallet: *${user.walletBalance} ETB*`
-        : "👋 *Welcome!* Link your account to play & track tickets.",
+        ? `👤 *${escapeMarkdown(user.fullName)}*  |  💰 የኪስ ቦርሳ፡ *${user.walletBalance} ብር*`
+        : "👋 *እንኳን ደህና መጡ!* ለመጫወትና ቲኬቶችን ለመከታተል አካውንትዎን ያገናኙ።",
     ];
 
     if (featuredDraw) {
       const bar = this._progressBar(featuredDraw.ticketsSold, featuredDraw.maxTickets);
       header.push(
         "",
-        `🔥 *Featured Live Draw:* ${featuredDraw.title}`,
-        `🏆 Prize: *${featuredDraw.prizeAmount} ETB*  |  💵 Ticket: *${featuredDraw.ticketPrice} ETB*`,
-        `🎟️ Sold: *${featuredDraw.ticketsSold}/${featuredDraw.maxTickets}*  ${bar}`
+        `🔥 *ንቁ የዕድል መደብ፡* ${featuredDraw.title}`,
+        `🏆 ሽልማት፡ *${featuredDraw.prizeAmount} ብር*  |  💵 የቲኬት ዋጋ፡ *${featuredDraw.ticketPrice} ብር*`,
+        `🎟️ የተሸጠ፡ *${featuredDraw.ticketsSold}/${featuredDraw.maxTickets}*  ${bar}`
       );
     } else {
-      header.push("", "⏳ _No live draw open right now — check back soon!_");
+      header.push("", "⏳ _አሁን ምንም ክፍት መደብ የለም — እባክዎ ቆይተው ይመለሱ!_");
     }
 
     const keyboard = [];
     if (user && featuredDraw) {
       keyboard.push([
-        { text: `🎯 Pick Number (${featuredDraw.minNumber}–${featuredDraw.maxNumber})`, callback_data: `pick_draw:${featuredDraw._id}` },
-        { text: `⚡ Quick Pick (${featuredDraw.ticketPrice} ETB)`, callback_data: `quick_draw:${featuredDraw._id}` },
+        { text: `🎯 ቁጥር ይምረጡ (#${featuredDraw.minNumber}–#${featuredDraw.maxNumber})`, callback_data: `pick_draw:${featuredDraw._id}` },
+        { text: `⚡ በዘፈቀደ ምረጥ (${featuredDraw.ticketPrice} ብር)`, callback_data: `quick_draw:${featuredDraw._id}` },
       ]);
     }
 
     if (user) {
       keyboard.push([
-        { text: "🎰 All Draws", callback_data: "user_draws" },
-        { text: "🎟️ My Tickets", callback_data: "user_my_tickets" },
+        { text: "🎰 ሁሉም መደቦች", callback_data: "user_draws" },
+        { text: "🎟️ የእኔ ቲኬቶች", callback_data: "user_my_tickets" },
       ]);
       keyboard.push([
-        { text: "📸 Top Up (Screenshot)", callback_data: "user_submit_deposit" },
-        { text: "💰 Wallet & History", callback_data: "user_wallet" },
+        { text: "📸 የኪስ ቦርሳ መሙያ (ምስል)", callback_data: "user_submit_deposit" },
+        { text: "💰 የኪስ ቦርሳ እና ታሪክ", callback_data: "user_wallet" },
       ]);
       keyboard.push([
-        { text: "🏆 Recent Winners", callback_data: "user_winners" },
-        { text: "🔓 Unlink", callback_data: "user_unlink" },
+        { text: "🏆 አሸናፊዎች", callback_data: "user_winners" },
+        { text: "🔓 አካውንት አላቅቅ", callback_data: "user_unlink" },
       ]);
     } else {
       keyboard.push([
-        { text: "🔗 Link ለቡና Account to Play", callback_data: "user_link" },
+        { text: "🔗 ለመጫወት አካውንት ያገናኙ", callback_data: "user_link" },
       ]);
       keyboard.push([
-        { text: "🎰 Live Draws", callback_data: "user_draws" },
-        { text: "🏆 Recent Winners", callback_data: "user_winners" },
+        { text: "🎰 ንቁ መደቦች", callback_data: "user_draws" },
+        { text: "🏆 አሸናፊዎች", callback_data: "user_winners" },
       ]);
       keyboard.push([
-        { text: "📸 Send Payment Screenshot", callback_data: "user_quick_screenshot" },
+        { text: "📸 የክፍያ ምስል ላክ", callback_data: "user_quick_screenshot" },
       ]);
     }
 
@@ -319,14 +370,14 @@ class TwoBirrBot {
 
   async _broadcastDepositToReviewers(deposit, user, photoSource, note = "") {
     const caption = [
-      "📸 *New Deposit Screenshot*",
-      `👤 User: *${user.fullName}* (${user.email})`,
-      `📱 Phone: ${user.phone}`,
-      `💵 Amount: *${deposit.amount} ETB*`,
-      `💳 Method: ${deposit.paymentMethod}`,
-      `🔖 Ref: \`${deposit.transactionRef}\``,
-      `🆔 Deposit ID: \`${deposit._id}\``,
-      note ? `📝 Note: ${note}` : "",
+      "📸 *ያልተረጋገጠ የክፍያ ምስል*",
+      `👤 ተጠቃሚ፡ *${escapeMarkdown(user.fullName)}* (${escapeMarkdown(user.email)})`,
+      `📱 ስልክ፡ ${user.phone}`,
+      `💵 መጠን፡ *${deposit.amount} ብር*`,
+      `💳 የክፍያ ዘዴ፡ ${deposit.paymentMethod}`,
+      `🔖 የግብይት መለያ፡ \`${deposit.transactionRef}\``,
+      `🆔 የክፍያ ID: \`${deposit._id}\``,
+      note ? `📝 ማስታወሻ: ${note}` : "",
     ]
       .filter(Boolean)
       .join("\n");
@@ -334,14 +385,16 @@ class TwoBirrBot {
     const keyboard = {
       inline_keyboard: [
         [
-          { text: "✅ Approve", callback_data: `approve_dep:${deposit._id}` },
-          { text: "❌ Reject", callback_data: `reject_dep:${deposit._id}` },
+          { text: "✅ አጽድቅ (Approve)", callback_data: `approve_dep:${deposit._id}` },
+          { text: "❌ አልቀበልም (Reject)", callback_data: `reject_dep:${deposit._id}` },
         ],
       ],
     };
 
     const targets = new Set();
-    if (CONFIG.TARGET_CHANNEL_ID) targets.add(CONFIG.TARGET_CHANNEL_ID);
+    if (CONFIG.ADMIN_CHANNEL_ID) {
+      CONFIG.ADMIN_CHANNEL_ID.split(",").forEach((id) => targets.add(id.trim()));
+    }
     for (const adminId of CONFIG.ADMINS) targets.add(adminId);
 
     for (const target of targets) {
@@ -352,7 +405,7 @@ class TwoBirrBot {
           reply_markup: keyboard,
         });
       } catch (err) {
-        Logger.warn("NOTIFY", `Could not send deposit screenshot to ${target}: ${err.message}`);
+        Logger.warn("NOTIFY", `Could not send deposit screenshot to admin target ${target}: ${err.message}`);
       }
     }
   }
@@ -440,13 +493,20 @@ class TwoBirrBot {
     const chatId = message.chat.id;
     const telegramId = String(from.id);
 
-    await this.bot.answerCallbackQuery(query.id).catch(() => {});
-
-    if (data === "cancel_flow") {
-      this.adminState.delete(chatId);
-      this.userState.delete(chatId);
-      return this.sendStartMenu(chatId, from.id);
+    if (data === "check_membership") {
+      const isMember = await this.checkMembership(telegramId, true);
+      if (isMember) {
+        await this.bot.answerCallbackQuery(query.id, { text: "✅ እናመሰግናለን! ቻናሎቹን ተቀላቅለዋል።", show_alert: true }).catch(() => {});
+        return this.sendStartMenu(chatId, from.id);
+      } else {
+        return this.bot.answerCallbackQuery(query.id, {
+          text: "⚠️ እባክዎ መጀመሪያ ሁለቱንም ቻናሎች (@liddonotes እና @TheDevOffice) ይቀላቀሉ!",
+          show_alert: true,
+        }).catch(() => {});
+      }
     }
+
+    await this.bot.answerCallbackQuery(query.id).catch(() => {});
 
     // ── Admin Deposit Approve / Reject (works in DM or @tibeb_pre_engineering) ──
     if (data.startsWith("approve_dep:") || data.startsWith("reject_dep:")) {
@@ -502,14 +562,14 @@ class TwoBirrBot {
 
     if (data === "user_link") {
       this.userState.set(chatId, { action: "link_email" });
-      return this.bot.sendMessage(chatId, "📧 Enter the *email address* you registered on ለቡና (Lebuna):", {
+      return this.bot.sendMessage(chatId, "📧 በለቡና (2Birr.com) ላይ የተመዘገቡበትን *ኢሜል አድራሻ* ያስገቡ፡", {
         parse_mode: "Markdown",
       });
     }
 
     if (data === "user_unlink") {
       await TelegramLink.deleteOne({ telegramId });
-      return this.bot.sendMessage(chatId, "🔓 Your ለቡና (Lebuna) account has been unlinked.", {
+      return this.bot.sendMessage(chatId, "🔓 የለቡና (2Birr.com) አካውንትዎ ተላቆአል።", {
         reply_markup: this.menus.userUnlinked,
       });
     }
@@ -519,11 +579,11 @@ class TwoBirrBot {
       if (!link?.userId) return this.sendStartMenu(chatId, from.id);
       const deposits = await Deposit.find({ userId: link.userId._id }).sort({ createdAt: -1 }).limit(5);
       const lines = deposits.length
-        ? deposits.map((d) => `• ${d.amount} ETB (${d.paymentMethod}) — *${d.status}*`).join("\n")
-        : "_No deposits yet._";
+        ? deposits.map((d) => `• ${d.amount} ብር (${d.paymentMethod}) — *${d.status}*`).join("\n")
+        : "_እስካሁን የገባ ገንዘብ የለም።_";
       return this.bot.sendMessage(
         chatId,
-        `💰 *Wallet Balance:* ${link.userId.walletBalance} ETB\n\n*Recent Deposits:*\n${lines}`,
+        `💰 *የኪስ ቦርሳ ቀሪ ሂሳብ:* ${link.userId.walletBalance} ብር\n\n*የቅርብ ጊዜ ገቢዎች:*\n${lines}`,
         { parse_mode: "Markdown", reply_markup: this.menus.userLinked }
       );
     }
@@ -542,7 +602,7 @@ class TwoBirrBot {
       const drawId = parts[1];
       const link = await TelegramLink.findOne({ telegramId }).populate("userId");
       if (!link?.userId) {
-        return this.bot.sendMessage(chatId, "🔗 Please link your ለቡና (Lebuna) account first to play draws.", {
+        return this.bot.sendMessage(chatId, "🔗 በዕድል ውድድሮች ለመሳተፍ እባክዎ መጀመሪያ የለቡና አካውንትዎን ያገናኙ።", {
           reply_markup: this.menus.userUnlinked,
         });
       }
@@ -559,7 +619,7 @@ class TwoBirrBot {
 
     if (data.startsWith("taken_num:")) {
       const num = data.split(":")[1];
-      return this.bot.sendMessage(chatId, `⚠️ Number *#${num}* is already taken. Please pick an available number.`, {
+      return this.bot.sendMessage(chatId, `⚠️ ቁጥር *#${num}* አስቀድሞ ተይዟል። እባክዎ ሌላ ክፍት ቁጥር ይምረጡ።`, {
         parse_mode: "Markdown",
       });
     }
@@ -568,7 +628,7 @@ class TwoBirrBot {
       const [, drawId, numStr] = data.split(":");
       const link = await TelegramLink.findOne({ telegramId }).populate("userId");
       if (!link?.userId) {
-        return this.bot.sendMessage(chatId, "🔗 Please link your ለቡና (Lebuna) account first.", {
+        return this.bot.sendMessage(chatId, "🔗 እባክዎ መጀመሪያ የለቡና አካውንትዎን ያገናኙ።", {
           reply_markup: this.menus.userUnlinked,
         });
       }
@@ -582,7 +642,7 @@ class TwoBirrBot {
       this.userState.set(chatId, { action: "deposit_photo" });
       return this.bot.sendMessage(
         chatId,
-        `📸 *Submit Payment Screenshot*\n\nTransfer to:\n• Telebirr: \`${CONFIG.TELEBIRR_ACCOUNT}\`\n• CBE: \`${CONFIG.CBE_BANK_ACCOUNT}\`\n\nNow send your *payment screenshot photo* here:`,
+        `📸 *የክፍያ ቅጽበታዊ ገጽ እይታ (Screenshot) ይላኩ*\n\nገንዘቡን ያስተላልፉ፡\n• ቴሌብር (Telebirr): \`${CONFIG.TELEBIRR_ACCOUNT}\`\n• የባንክ ሂሳብ (CBE Bank): \`${CONFIG.CBE_BANK_ACCOUNT}\`\n\nአሁን የክፍያውን ቅጽበታዊ ገጽ እይታ (Screenshot) ፎቶ እዚህ ይላኩ፡`,
         { parse_mode: "Markdown" }
       );
     }
@@ -778,26 +838,27 @@ class TwoBirrBot {
       .limit(10);
 
     if (!pending.length) {
-      return this.bot.sendMessage(chatId, "✅ No pending deposits right now.", {
+      return this.bot.sendMessage(chatId, "✅ አሁን ምንም ያልተረጋገጠ ክፍያ የለም።", {
         reply_markup: this.menus.adminMain,
       });
     }
 
     for (const dep of pending) {
-      const user = dep.userId || { fullName: "Unknown", email: "-", phone: "-" };
+      const user = dep.userId || { fullName: "ያልታወቀ", email: "-", phone: "-" };
       const caption = [
-        `📸 *Pending Deposit*`,
-        `👤 ${user.fullName} (${user.email})`,
-        `💵 *${dep.amount} ETB* via ${dep.paymentMethod}`,
-        `🔖 Ref: \`${dep.transactionRef}\``,
+        `📸 *ያልተረጋገጠ ክፍያ*`,
+        `👤 ${escapeMarkdown(user.fullName)} (${escapeMarkdown(user.email)})`,
+        `📱 ስልክ: ${user.phone}`,
+        `💵 *${dep.amount} ብር* በ ${dep.paymentMethod}`,
+        `🔖 መለያ: \`${dep.transactionRef}\``,
         `🆔 \`${dep._id}\``,
       ].join("\n");
 
       const keyboard = {
         inline_keyboard: [
           [
-            { text: "✅ Approve", callback_data: `approve_dep:${dep._id}` },
-            { text: "❌ Reject", callback_data: `reject_dep:${dep._id}` },
+            { text: "✅ አጽድቅ (Approve)", callback_data: `approve_dep:${dep._id}` },
+            { text: "❌ አልቀበልም (Reject)", callback_data: `reject_dep:${dep._id}` },
           ],
         ],
       };
@@ -807,7 +868,7 @@ class TwoBirrBot {
       if (filename && fs.existsSync(localPath)) {
         await this.bot.sendPhoto(chatId, localPath, { caption, parse_mode: "Markdown", reply_markup: keyboard });
       } else {
-        await this.bot.sendMessage(chatId, `${caption}\n⚠️ _(Image file not on local disk)_`, {
+        await this.bot.sendMessage(chatId, caption, {
           parse_mode: "Markdown",
           reply_markup: keyboard,
         });
