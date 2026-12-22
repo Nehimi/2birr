@@ -1,11 +1,40 @@
 const rawBase = import.meta.env.VITE_API_URL || "";
 const BASE_URL = rawBase.endsWith("/") ? rawBase.slice(0, -1) : rawBase;
 const API_BASE = `${BASE_URL}/api/v1`;
+const TOKEN_KEY = "twobirr_auth_token";
+
+export function getAuthToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthToken(token) {
+  try {
+    if (token) {
+      localStorage.setItem(TOKEN_KEY, token);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearAuthToken() {
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 async function request(path, options = {}) {
   const isFormData = options.body instanceof FormData;
+  const token = getAuthToken();
   const headers = {
     ...(isFormData ? {} : { "Content-Type": "application/json" }),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(options.headers || {})
   };
 

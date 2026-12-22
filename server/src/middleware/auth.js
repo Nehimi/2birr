@@ -26,7 +26,13 @@ export function setAuthCookie(res, token) {
 }
 
 export function clearAuthCookie(res) {
-  res.clearCookie(AUTH_COOKIE_NAME, { path: "/" });
+  const { nodeEnv } = getEnv();
+  res.clearCookie(AUTH_COOKIE_NAME, {
+    path: "/",
+    httpOnly: true,
+    secure: nodeEnv === "production",
+    sameSite: nodeEnv === "production" ? "none" : "lax"
+  });
 }
 
 export async function requireAuth(req, _res, next) {

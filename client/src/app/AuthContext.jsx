@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { api } from "../lib/api.js";
+import { api, setAuthToken, clearAuthToken } from "../lib/api.js";
 
 const AuthContext = createContext(null);
 
@@ -12,6 +12,7 @@ export function AuthProvider({ children }) {
       const data = await api.me();
       setUser(data.user);
     } catch {
+      clearAuthToken();
       setUser(null);
     } finally {
       setLoading(false);
@@ -24,19 +25,25 @@ export function AuthProvider({ children }) {
 
   const login = async (email, password) => {
     const data = await api.login({ email, password });
+    setAuthToken(data.token);
     setUser(data.user);
     return data.user;
   };
 
   const register = async (fullName, email, phone, password) => {
     const data = await api.register({ fullName, email, phone, password });
+    setAuthToken(data.token);
     setUser(data.user);
     return data.user;
   };
 
   const logout = async () => {
-    await api.logout();
-    setUser(null);
+    try {
+      await api.logout();
+    } finally {
+      clearAuthToken();
+      setUser(null);
+    }
   };
 
   const updateWalletBalance = (walletBalance) => {

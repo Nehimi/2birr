@@ -68,7 +68,7 @@ router.post("/register", async (req, res, next) => {
     const token = signAuthToken(user);
     setAuthCookie(res, token);
 
-    return res.status(201).json({ user: toSafeUser(user) });
+    return res.status(201).json({ user: toSafeUser(user), token });
   } catch (err) {
     return next(err);
   }
@@ -95,7 +95,7 @@ router.post("/login", async (req, res, next) => {
     const token = signAuthToken(user);
     setAuthCookie(res, token);
 
-    return res.status(200).json({ user: toSafeUser(user) });
+    return res.status(200).json({ user: toSafeUser(user), token });
   } catch (err) {
     return next(err);
   }

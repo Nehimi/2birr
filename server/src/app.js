@@ -15,6 +15,7 @@ import adminRoutes from "./routes/adminRoutes.js";
 export function createApp() {
   const { clientOrigin, nodeEnv } = getEnv();
   const app = express();
+  app.set("trust proxy", 1);
 
   app.use(requestIdMiddleware);
   app.use(
