@@ -10,7 +10,7 @@ export default function WalletPage() {
   const [withdrawals, setWithdrawals] = useState([]);
 
   // Deposit form
-  const [amount, setAmount] = useState("20");
+  const [amount, setAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("TELEBIRR");
   const [transactionRef, setTransactionRef] = useState("");
   const [screenshot, setScreenshot] = useState(null);
@@ -20,7 +20,7 @@ export default function WalletPage() {
   const [depLoading, setDepLoading] = useState(false);
 
   // Withdrawal form
-  const [wAmount, setWAmount] = useState("20");
+  const [wAmount, setWAmount] = useState("");
   const [payoutMethod, setPayoutMethod] = useState("TELEBIRR");
   const [accountInfo, setAccountInfo] = useState("");
   const [wMsg, setWMsg] = useState("");
