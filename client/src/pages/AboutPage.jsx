@@ -142,8 +142,8 @@ export default function AboutPage() {
         </h1>
 
         <p style={{ color: "#e2e8f0", fontSize: "0.98rem", lineHeight: 1.65, maxWidth: "680px" }}>
-          <strong>ለቡና</strong> በ 2 ብር ብቻ የሚሳተፉበት ዘመናዊ የዕድል መድረክ ነው። ከታች ያለውን በይነተገናኝ
-          (Interactive) መመሪያ እና የትርፍ ማስያ በመጠቀም እንዴት እንደሚጫወቱ እና ምን ያህል ማትረፍ እንደሚችሉ
+          <strong>ለቡና</strong> በ 2 ብር ብቻ የሚሳተፉበት ዘመናዊ የዕድል መድረክ ነው። ከታች ያለውን
+          መመሪያ እና የትርፍ ማስያ በመጠቀም እንዴት እንደሚጫወቱ እና ምን ያህል ማትረፍ እንደሚችሉ
           በቀላሉ ይመልከቱ።
         </p>
       </section>
@@ -153,7 +153,7 @@ export default function AboutPage() {
         <div className="row-between">
           <div className="row" style={{ gap: "8px" }}>
             <Calculator size={22} color="#f59e0b" />
-            <h2 style={{ fontSize: "1.25rem" }}>የትርፍ እና ሽልማት ማስያ (Interactive Simulator)</h2>
+            <h2 style={{ fontSize: "1.25rem" }}>የትርፍ እና ሽልማት ማስያ</h2>
           </div>
           <span className="badge badge-published">ይሞክሩት</span>
         </div>
@@ -221,7 +221,7 @@ export default function AboutPage() {
             }}
           >
             <span className="muted" style={{ fontSize: "0.8rem", color: "#a7f3d0" }}>
-              የተጣራ ትርፍ (Net Profit)
+              የተጣራ ትርፍ
             </span>
             <strong style={{ fontSize: "1.4rem", color: "#4ade80" }}>+{netProfit} ብር</strong>
             <span style={{ fontSize: "0.78rem", color: "#6ee7b7", fontWeight: 700 }}>
@@ -350,7 +350,7 @@ export default function AboutPage() {
 
       {/* Interactive FAQ Accordion */}
       <section className="card" style={{ padding: "22px", gap: "12px" }}>
-        <h2 style={{ fontSize: "1.25rem" }}>ተደጋጋሚ ጥያቄዎች (FAQ)</h2>
+        <h2 style={{ fontSize: "1.25rem" }}>ተደጋጋሚ ጥያቄዎች</h2>
         {FAQS.map((faq, idx) => {
           const isOpen = openFaq === idx;
           return (
