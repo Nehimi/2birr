@@ -20,7 +20,7 @@ const depositSchema = z.object({
 const withdrawalSchema = z.object({
   amount: z.coerce.number().min(10, "Minimum withdrawal is 10 ETB.").max(100000),
   payoutMethod: z.enum(["TELEBIRR", "CBE_BANK"]),
-  accountInfo: z.string().trim().min(5, "Account or phone number is required.").max(120)
+  accountInfo: z.string().trim().regex(/^\d{9,16}$/, "Account or phone number must contain only numbers (9 to 16 digits).")
 });
 
 router.get("/payment-accounts", (_req, res) => {

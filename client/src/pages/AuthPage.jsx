@@ -84,8 +84,10 @@ export default function AuthPage() {
                   type="tel"
                   className="input"
                   placeholder="0911223344"
+                  pattern="^(?:\+251|251|0)?[97]\d{8}$"
+                  title="እባክዎ ትክክለኛ የኢትዮጵያ ስልክ ቁጥር ብቻ ያስገቡ (ለምሳሌ 0911223344)። ፊደላት አይፈቀዱም!"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => setPhone(e.target.value.replace(/[^\d+]/g, ''))}
                   required
                 />
               </div>

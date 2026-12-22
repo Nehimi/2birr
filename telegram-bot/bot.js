@@ -790,7 +790,11 @@ class TwoBirrBot {
     }
 
     if (uState.action === "register_phone") {
-      uState.reg.phone = text;
+      const cleanPhone = text.trim().replace(/\s+/g, "");
+      if (!/^(?:\+251|251|0)?[97]\d{8}$/.test(cleanPhone)) {
+        return this.bot.sendMessage(chatId, "❌ እባክዎ ትክክለኛ የኢትዮጵያ ስልክ ቁጥር ብቻ ያስገቡ (ለምሳሌ 0911223344)። ፊደላት አይፈቀዱም!");
+      }
+      uState.reg.phone = cleanPhone;
       uState.action = "register_email";
       this.userState.set(chatId, uState);
       return this.bot.sendMessage(chatId, "📧 ኢሜል አድራሻዎን ያስገቡ (ለምሳሌ you@example.com)፡", { parse_mode: "Markdown" });
@@ -892,8 +896,9 @@ class TwoBirrBot {
     }
 
     if (uState.action === "withdraw_account") {
-      if (text.length < 5 || text.length > 120) {
-        return this.bot.sendMessage(chatId, "❌ እባክዎ ትክክለኛ ስልክ ቁጥር ወይም አካውንት ቁጥር ያስገቡ።");
+      const cleanAcc = text.trim().replace(/\s+/g, "");
+      if (!/^\d{9,16}$/.test(cleanAcc)) {
+        return this.bot.sendMessage(chatId, "❌ እባክዎ ትክክለኛ ስልክ ቁጥር ወይም የባንክ አካውንት ቁጥር ብቻ ያስገቡ (ቁጥሮች ብቻ፣ ፊደላት አይፈቀዱም!)።");
       }
       const amount = uState.amount;
       const payoutMethod = uState.payoutMethod;

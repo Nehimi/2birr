@@ -10,7 +10,7 @@ const router = express.Router();
 const registerSchema = z.object({
   fullName: z.string().trim().min(2, "Full name must be at least 2 characters.").max(80),
   email: z.string().trim().email("Valid email address is required."),
-  phone: z.string().trim().min(9, "Phone number is required.").max(20),
+  phone: z.string().trim().regex(/^(?:\+251|251|0)?[97]\d{8}$/, "Valid Ethiopian phone number is required (e.g., 0911223344)."),
   password: z.string().min(8, "Password must be at least 8 characters.").max(128)
 });
 

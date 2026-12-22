@@ -242,9 +242,11 @@ export default function WalletPage() {
               id="w-acc"
               type="text"
               className="input"
-              placeholder="ለምሳሌ 0911223344"
+              placeholder="ለምሳሌ 0911223344 ወይም 1000249255126"
+              pattern="\d{9,16}"
+              title="እባክዎ ቁጥሮች ብቻ ያስገቡ (ከ 9 እስከ 16 ዲጂት)"
               value={accountInfo}
-              onChange={(e) => setAccountInfo(e.target.value)}
+              onChange={(e) => setAccountInfo(e.target.value.replace(/\D/g, ''))}
               required
             />
           </div>
