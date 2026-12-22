@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
 import { getEnv } from "./config/env.js";
-import { User, normalizeEmail } from "./models/User.js";
+import { User } from "./models/User.js";
 import { Draw } from "./models/Draw.js";
 import { Ticket } from "./models/Ticket.js";
 
@@ -12,49 +12,47 @@ async function seed() {
 
   console.log("Seeding realistic Ethiopian mock data for 2Birr.com...");
 
-  // 1. Create Admin
-  const adminEmail = process.env.ADMIN_EMAIL || "admin@2birr.com";
-  const adminPassword = process.env.ADMIN_PASSWORD || "Admin2Birr!2026";
-  const emailNormalized = normalizeEmail(adminEmail);
+  // Drop old unique email index if exists
+  try {
+    await mongoose.connection.collection("users").dropIndex("emailNormalized_1");
+  } catch {}
 
-  let admin = await User.findOne({ emailNormalized });
-  if (!admin) {
-    const passwordHash = await bcrypt.hash(adminPassword, 10);
-    admin = await User.create({
-      fullName: "2Birr Admin",
-      email: adminEmail,
-      emailNormalized,
-      phone: "0904864188",
-      passwordHash,
-      role: "admin",
-      walletBalance: 10000
-    });
-  }
+  await User.deleteMany({});
+  await Draw.deleteMany({});
+  await Ticket.deleteMany({});
+  console.log("Cleared old database collections.");
+
+  // 1. Create Admin
+  const adminPassword = process.env.ADMIN_PASSWORD || "Admin2Birr!2026";
+  const passwordHash = await bcrypt.hash(adminPassword, 10);
+
+  const admin = await User.create({
+    fullName: "2Birr Admin",
+    phone: "0904864188",
+    passwordHash,
+    role: "admin",
+    walletBalance: 10000
+  });
+  console.log("Created admin account with phone 0904864188");
 
   // 2. Create Sample Ethiopian Users
   const sampleUsers = [
-    { fullName: "አበበ በቀለ", email: "abebe@gmail.com", phone: "0911121314" },
-    { fullName: "ጌታቸው ካሳ", email: "getachew@gmail.com", phone: "0922232425" },
-    { fullName: "እየሩሳሌም ተስፋዬ", email: "yerusalem@gmail.com", phone: "0933343536" },
-    { fullName: "ነሂሚያ ጉሉፋ", email: "nehimiagulufa748@gmail.com", phone: "0904864188" }
+    { fullName: "አበበ በቀለ", phone: "0911121314" },
+    { fullName: "ጌታቸው ካሳ", phone: "0922232425" },
+    { fullName: "እየሩሳሌም ተስፋዬ", phone: "0933343536" },
+    { fullName: "ነሂሚያ ጉሉፋ", phone: "0904864189" }
   ];
 
   const createdUserDocs = [];
   for (const u of sampleUsers) {
-    const norm = normalizeEmail(u.email);
-    let userDoc = await User.findOne({ emailNormalized: norm });
-    if (!userDoc) {
-      const passwordHash = await bcrypt.hash("User1234!", 10);
-      userDoc = await User.create({
-        fullName: u.fullName,
-        email: u.email,
-        emailNormalized: norm,
-        phone: u.phone,
-        passwordHash,
-        role: "user",
-        walletBalance: 50
-      });
-    }
+    const userPassHash = await bcrypt.hash("User1234!", 10);
+    const userDoc = await User.create({
+      fullName: u.fullName,
+      phone: u.phone,
+      passwordHash: userPassHash,
+      role: "user",
+      walletBalance: 50
+    });
     createdUserDocs.push(userDoc);
   }
 
@@ -123,23 +121,19 @@ async function seed() {
   ];
 
   for (const drawData of publishedDrawsData) {
-    const existing = await Draw.findOne({ title: drawData.title });
-    if (!existing) {
-      const winnerUser = drawData.winner;
-      delete drawData.winner;
-      const draw = await Draw.create(drawData);
+    const winnerUser = drawData.winner;
+    delete drawData.winner;
+    const draw = await Draw.create(drawData);
 
-      // Create winning ticket
-      await Ticket.create({
-        drawId: draw._id,
-        userId: winnerUser._id,
-        selectedNumber: draw.winningNumber,
-        pricePaid: draw.ticketPrice,
-        ticketCode: `2B-${crypto.randomBytes(4).toString("hex").toUpperCase()}`,
-        status: "WON",
-        wonAmount: draw.prizeAmount
-      });
-    }
+    await Ticket.create({
+      drawId: draw._id,
+      userId: winnerUser._id,
+      selectedNumber: draw.winningNumber,
+      pricePaid: draw.ticketPrice,
+      ticketCode: `2B-${crypto.randomBytes(4).toString("hex").toUpperCase()}`,
+      status: "WON",
+      wonAmount: draw.prizeAmount
+    });
   }
 
   // 4. Create OPEN Live Draws
@@ -175,24 +169,20 @@ async function seed() {
   ];
 
   for (const drawData of openDrawsData) {
-    const existing = await Draw.findOne({ title: drawData.title });
-    if (!existing) {
-      const draw = await Draw.create(drawData);
-      // Create some tickets for this draw
-      for (let i = 1; i <= drawData.ticketsSold; i++) {
-        await Ticket.create({
-          drawId: draw._id,
-          userId: nehimi._id,
-          selectedNumber: i,
-          pricePaid: draw.ticketPrice,
-          ticketCode: `2B-${crypto.randomBytes(4).toString("hex").toUpperCase()}`,
-          status: "ACTIVE"
-        });
-      }
+    const draw = await Draw.create(drawData);
+    for (let i = 1; i <= drawData.ticketsSold; i++) {
+      await Ticket.create({
+        drawId: draw._id,
+        userId: nehimi._id,
+        selectedNumber: i,
+        pricePaid: draw.ticketPrice,
+        ticketCode: `2B-${crypto.randomBytes(4).toString("hex").toUpperCase()}`,
+        status: "ACTIVE"
+      });
     }
   }
 
-  console.log("✅ Seed completed successfully! Ethiopian mock users, published winners, and open draws created.");
+  console.log("✅ Seed completed successfully! All old records cleared and new phone-only users created.");
   await mongoose.disconnect();
 }
 
