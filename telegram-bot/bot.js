@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 import TelegramBot from "node-telegram-bot-api";
+import bcrypt from "bcryptjs";
 import { User, Deposit, Withdrawal, Draw, Ticket, AuditEvent, TelegramLink } from "./models.js";
 
 dotenv.config();
@@ -171,6 +172,7 @@ class TwoBirrBot {
           [{ text: "🎰 ንቁ የዕድል መደቦች (Active Draws)", callback_data: "user_draws" }],
           [{ text: "🎟️ የእኔ ቲኬቶች (My Tickets)", callback_data: "user_my_tickets" }],
           [{ text: "📸 የክፍያ ምስል ይጫኑ (Submit Deposit)", callback_data: "user_submit_deposit" }],
+          [{ text: "💸 ገንዘብ ማውጣት (Withdraw)", callback_data: "user_withdraw" }],
           [{ text: "💰 የኪስ ቦርሳ (My Wallet)", callback_data: "user_wallet" }],
           [{ text: "🔓 አካውንት አላቅቅ (Unlink Account)", callback_data: "user_unlink" }],
         ],
@@ -179,11 +181,7 @@ class TwoBirrBot {
         inline_keyboard: [
           [
             { text: "ቴሌብር (Telebirr)", callback_data: "pay_method:TELEBIRR" },
-            { text: "ንግድ ባንክ (CBE Birr)", callback_data: "pay_method:CBE_BIRR" },
-          ],
-          [
-            { text: "የባንክ ሂሳብ (CBE Bank)", callback_data: "pay_method:CBE_BANK" },
-            { text: "ሌላ (Other)", callback_data: "pay_method:OTHER" },
+            { text: "ንግድ ባንክ (CBE Bank)", callback_data: "pay_method:CBE_BANK" },
           ],
           [{ text: "❌ ሰርዝ (Cancel)", callback_data: "cancel_flow" }],
         ],
@@ -256,6 +254,18 @@ class TwoBirrBot {
   }
 
   async sendStartMenu(chatId, telegramId, forceUserMode = false) {
+    const link = await TelegramLink.findOne({ telegramId: String(telegramId) }).populate("userId");
+    const user = link?.userId || null;
+
+    if (!user) {
+      this.userState.set(chatId, { action: "register_fullname", reg: {} });
+      return this.bot.sendMessage(
+        chatId,
+        "👋 *እንኳን ደህና መጡ ወደ ለቡና (2Birr.com) ሎተሪ ማዕከል!*\n\nለመጫወት እባክዎ መጀመሪያ ይመዝገቡ።\n\n📝 እባክዎ **ሙሉ ስምዎን** (Full Name) ያስገቡ፡",
+        { parse_mode: "Markdown" }
+      );
+    }
+
     const isMember = await this.checkMembership(telegramId);
     if (!isMember) {
       return this.sendMembershipPrompt(chatId);
@@ -269,12 +279,8 @@ class TwoBirrBot {
       );
     }
 
-    const [link, featuredDraw] = await Promise.all([
-      TelegramLink.findOne({ telegramId: String(telegramId) }).populate("userId"),
-      Draw.findOne({ status: "OPEN" }).sort({ closesAt: 1, createdAt: -1 }),
-    ]);
+    const featuredDraw = await Draw.findOne({ status: "OPEN" }).sort({ closesAt: 1, createdAt: -1 });
 
-    const user = link?.userId || null;
     const header = [
       "☕🎰 *ለቡና የ 2 ብር ዕድል መደቦች* 🎰☕",
       "_በ 2 ብር ብቻ ይጫወቱ፣ ትልቅ ሽልማት ያሸንፉ!_",
@@ -310,11 +316,11 @@ class TwoBirrBot {
         { text: "🎟️ የእኔ ቲኬቶች", callback_data: "user_my_tickets" },
       ]);
       keyboard.push([
-        { text: "📸 የኪስ ቦርሳ መሙያ (ምስል)", callback_data: "user_submit_deposit" },
-        { text: "💰 የኪስ ቦርሳ እና ታሪክ", callback_data: "user_wallet" },
+        { text: "📸 የኪስ ቦርሳ መሙያ", callback_data: "user_submit_deposit" },
+        { text: "💸 ገንዘብ ማውጣት", callback_data: "user_withdraw" },
       ]);
       keyboard.push([
-        { text: "🏆 አሸናፊዎች", callback_data: "user_winners" },
+        { text: "💰 የኪስ ቦርሳ እና ታሪክ", callback_data: "user_wallet" },
         { text: "🔓 አካውንት አላቅቅ", callback_data: "user_unlink" },
       ]);
     } else {
@@ -588,6 +594,27 @@ class TwoBirrBot {
       );
     }
 
+    if (data === "user_withdraw") {
+      const link = await TelegramLink.findOne({ telegramId }).populate("userId");
+      if (!link?.userId) return this.sendStartMenu(chatId, from.id);
+      if (link.userId.walletBalance < 10) {
+        return this.bot.sendMessage(chatId, `⚠️ ለማውጣት ቢያንስ 10 ብር ሊኖርዎት ይገባል። (አሁን ያለዎት: ${link.userId.walletBalance} ብር)`);
+      }
+      this.userState.set(chatId, { action: "withdraw_amount", userId: link.userId._id });
+      return this.bot.sendMessage(chatId, `💵 ለማውጣት የሚፈልጉትን መጠን በብር ያስገቡ (ቢያንስ 10 ብር፣ ቀሪ ሂሳብ: ${link.userId.walletBalance} ብር)፡`);
+    }
+
+    if (data.startsWith("withdraw_method:")) {
+      const state = this.userState.get(chatId);
+      if (!state || state.action !== "withdraw_method") return;
+      state.payoutMethod = data.split(":")[1];
+      state.action = "withdraw_account";
+      this.userState.set(chatId, state);
+      return this.bot.sendMessage(chatId, "📱 የእርስዎን *ስልክ ቁጥር* ወይም *የባንክ አካውንት ቁጥር* ያስገቡ (ለምሳሌ 0911223344)፡", {
+        parse_mode: "Markdown",
+      });
+    }
+
     if (data === "user_draws") {
       return this._showDraws(chatId, true, telegramId);
     }
@@ -755,6 +782,59 @@ class TwoBirrBot {
     const uState = this.userState.get(chatId);
     if (!uState) return;
 
+    if (uState.action === "register_fullname") {
+      uState.reg = { fullName: text };
+      uState.action = "register_phone";
+      this.userState.set(chatId, uState);
+      return this.bot.sendMessage(chatId, "📱 ስልክ ቁጥርዎን ያስገቡ (ለምሳሌ 0911223344)፡", { parse_mode: "Markdown" });
+    }
+
+    if (uState.action === "register_phone") {
+      uState.reg.phone = text;
+      uState.action = "register_email";
+      this.userState.set(chatId, uState);
+      return this.bot.sendMessage(chatId, "📧 ኢሜል አድራሻዎን ያስገቡ (ለምሳሌ you@example.com)፡", { parse_mode: "Markdown" });
+    }
+
+    if (uState.action === "register_email") {
+      const emailNormalized = text.toLowerCase();
+      const existing = await User.findOne({ emailNormalized });
+      if (existing) {
+        return this.bot.sendMessage(chatId, "❌ ይህ ኢሜል አስቀድሞ ተመዝግቧል። እባክዎ ሌላ ኢሜል ያስገቡ፡");
+      }
+      uState.reg.email = text;
+      uState.reg.emailNormalized = emailNormalized;
+      uState.action = "register_password";
+      this.userState.set(chatId, uState);
+      return this.bot.sendMessage(chatId, "🔒 የሚስጥር ቁጥር (Password) ያስገቡ (ቢያንስ 8 ፊደላት)፡", { parse_mode: "Markdown" });
+    }
+
+    if (uState.action === "register_password") {
+      if (text.length < 8) {
+        return this.bot.sendMessage(chatId, "❌ የሚስጥር ቁጥሩ ቢያንስ 8 ፊደላት መሆን አለበት። እንደገና ያስገቡ፡");
+      }
+      const passwordHash = await bcrypt.hash(text, 10);
+      const newUser = await User.create({
+        fullName: uState.reg.fullName,
+        email: uState.reg.email.trim(),
+        emailNormalized: uState.reg.emailNormalized,
+        phone: uState.reg.phone.trim(),
+        passwordHash,
+        role: "user",
+        walletBalance: 0
+      });
+
+      await TelegramLink.findOneAndUpdate(
+        { telegramId },
+        { telegramId, telegramUsername: msg.from.username || "", userId: newUser._id },
+        { upsert: true, new: true }
+      );
+
+      this.userState.delete(chatId);
+      await this.bot.sendMessage(chatId, "✅ ምዝገባዎ ተሳክቷል! አሁን የቴሌግራም ቻናሎቻችንን እንፈትሻለን...");
+      return this.sendStartMenu(chatId, telegramId);
+    }
+
     if (uState.action === "link_email") {
       const emailNormalized = text.toLowerCase();
       const user = await User.findOne({ emailNormalized });
@@ -786,6 +866,93 @@ class TwoBirrBot {
         parse_mode: "Markdown",
         reply_markup: this.menus.paymentMethods,
       });
+    }
+
+    if (uState.action === "withdraw_amount") {
+      const amount = Number(text);
+      const user = await User.findById(uState.userId);
+      if (!Number.isFinite(amount) || amount < 10 || amount > user.walletBalance) {
+        return this.bot.sendMessage(chatId, `❌ ትክክለኛ መጠን ያስገቡ (ቢያንስ 10 ብር፣ ከፍተኛ: ${user.walletBalance} ብር)።`);
+      }
+      uState.amount = amount;
+      uState.action = "withdraw_method";
+      this.userState.set(chatId, uState);
+      return this.bot.sendMessage(chatId, "💳 የክፍያ መቀበያ ዘዴ ይምረጡ፡", {
+        parse_mode: "Markdown",
+        reply_markup: {
+          inline_keyboard: [
+            [
+              { text: "ቴሌብር (Telebirr)", callback_data: "withdraw_method:TELEBIRR" },
+              { text: "ንግድ ባንክ (CBE Bank)", callback_data: "withdraw_method:CBE_BANK" },
+            ],
+            [{ text: "❌ ሰርዝ (Cancel)", callback_data: "cancel_flow" }],
+          ],
+        },
+      });
+    }
+
+    if (uState.action === "withdraw_account") {
+      if (text.length < 5 || text.length > 120) {
+        return this.bot.sendMessage(chatId, "❌ እባክዎ ትክክለኛ ስልክ ቁጥር ወይም አካውንት ቁጥር ያስገቡ።");
+      }
+      const amount = uState.amount;
+      const payoutMethod = uState.payoutMethod;
+      const userId = uState.userId;
+      this.userState.delete(chatId);
+
+      const updatedUser = await User.findOneAndUpdate(
+        { _id: userId, walletBalance: { $gte: amount } },
+        { $inc: { walletBalance: -amount } },
+        { new: true }
+      );
+
+      if (!updatedUser) {
+        return this.bot.sendMessage(chatId, "❌ የኪስ ቦርሳ ቀሪ ሂሳብዎ በቂ አይደለም።");
+      }
+
+      const withdrawal = await Withdrawal.create({
+        userId,
+        amount,
+        payoutMethod,
+        accountInfo: text,
+        status: "PENDING",
+      });
+
+      const user = await User.findById(userId);
+      const caption = [
+        "💸 *አዲስ የገንዘብ ማውጣት ጥያቄ (Withdrawal)*",
+        `👤 ተጠቃሚ፡ *${escapeMarkdown(user.fullName)}* (${escapeMarkdown(user.email)})`,
+        `📱 ስልክ፡ ${escapeMarkdown(user.phone)}`,
+        `💵 መጠን፡ *${escapeMarkdown(withdrawal.amount)} ብር*`,
+        `💳 ዘዴ፡ ${escapeMarkdown(withdrawal.payoutMethod)}`,
+        `🏦 አካውንት፡ \`${escapeMarkdown(withdrawal.accountInfo)}\``,
+        `🆔 ማውጫ ID: \`${escapeMarkdown(withdrawal._id)}\``,
+      ].join("\n");
+
+      const keyboard = {
+        inline_keyboard: [
+          [
+            { text: "✅ ክፈል (Pay)", callback_data: `pay_wd:${withdrawal._id}` },
+            { text: "❌ ውድቅ አድርግ (Reject)", callback_data: `reject_wd:${withdrawal._id}` },
+          ],
+        ],
+      };
+
+      const targets = new Set();
+      if (CONFIG.ADMIN_CHANNEL_ID) {
+        CONFIG.ADMIN_CHANNEL_ID.split(",").forEach((id) => targets.add(id.trim()));
+      }
+      for (const adminId of CONFIG.ADMINS) targets.add(adminId);
+
+      for (const target of targets) {
+        await this.bot.sendMessage(target, caption, { parse_mode: "Markdown", reply_markup: keyboard }).catch(() => {});
+      }
+
+      return this.bot.sendMessage(
+        chatId,
+        `✅ *የገንዘብ ማውጣት ጥያቄዎ ተልኳል!*\n💵 መጠን፡ ${withdrawal.amount} ብር\n💳 ዘዴ፡ ${escapeMarkdown(withdrawal.payoutMethod)}\n\nአስተዳዳሪው ክፍያውን ሲፈጽም በቴሌግራም እናሳውቅዎታለን።`,
+        { parse_mode: "Markdown", reply_markup: this.menus.userLinked }
+      );
     }
 
     if (uState.action === "buy_ticket_number") {
@@ -960,19 +1127,19 @@ class TwoBirrBot {
       .limit(10);
 
     if (!pending.length) {
-      return this.bot.sendMessage(chatId, "✅ No pending withdrawals.", {
+      return this.bot.sendMessage(chatId, "✅ አሁን ምንም ያልተከፈለ የገንዘብ ማውጣት ጥያቄ የለም።", {
         reply_markup: this.menus.adminMain,
       });
     }
 
     for (const wd of pending) {
-      const user = wd.userId || { fullName: "Unknown", email: "-" };
+      const user = wd.userId || { fullName: "ያልታወቀ", email: "-" };
       const text = [
-        `💸 *Pending Withdrawal*`,
-        `👤 ${user.fullName} (${user.email})`,
-        `💵 *${wd.amount} ETB* via ${wd.payoutMethod}`,
-        `🏦 Account: \`${wd.accountInfo}\``,
-        `🆔 \`${wd._id}\``,
+        `💸 *የገንዘብ ማውጣት ጥያቄ*`,
+        `👤 ${escapeMarkdown(user.fullName)} (${escapeMarkdown(user.email)})`,
+        `💵 *${wd.amount} ብር* በ ${escapeMarkdown(wd.payoutMethod)}`,
+        `🏦 አካውንት: \`${escapeMarkdown(wd.accountInfo)}\``,
+        `🆔 \`${escapeMarkdown(wd._id)}\``,
       ].join("\n");
 
       await this.bot.sendMessage(chatId, text, {
@@ -980,8 +1147,8 @@ class TwoBirrBot {
         reply_markup: {
           inline_keyboard: [
             [
-              { text: "✅ Mark Paid", callback_data: `pay_wd:${wd._id}` },
-              { text: "❌ Reject (Refund)", callback_data: `reject_wd:${wd._id}` },
+              { text: "✅ ከፍያለሁ (Paid)", callback_data: `pay_wd:${wd._id}` },
+              { text: "❌ ውድቅ አድርግ (Reject)", callback_data: `reject_wd:${wd._id}` },
             ],
           ],
         },

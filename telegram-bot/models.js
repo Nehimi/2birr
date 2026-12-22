@@ -18,7 +18,7 @@ const depositSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
     amount: { type: Number, required: true, min: 2, max: 100000 },
-    paymentMethod: { type: String, enum: ["TELEBIRR", "CBE_BIRR", "CBE_BANK", "OTHER"], required: true },
+    paymentMethod: { type: String, enum: ["TELEBIRR", "CBE_BANK"], required: true },
     transactionRef: { type: String, required: true, trim: true, unique: true },
     screenshotUrl: { type: String, required: true },
     status: { type: String, enum: ["PENDING", "APPROVED", "REJECTED"], default: "PENDING", index: true },
@@ -33,7 +33,7 @@ const withdrawalSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
     amount: { type: Number, required: true, min: 10, max: 100000 },
-    payoutMethod: { type: String, enum: ["TELEBIRR", "CBE_BIRR", "CBE_BANK"], required: true },
+    payoutMethod: { type: String, enum: ["TELEBIRR", "CBE_BANK"], required: true },
     accountInfo: { type: String, required: true, trim: true },
     status: { type: String, enum: ["PENDING", "PAID", "REJECTED"], default: "PENDING", index: true },
     payoutRef: { type: String, trim: true, default: "" },

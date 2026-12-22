@@ -13,13 +13,13 @@ const router = express.Router();
 
 const depositSchema = z.object({
   amount: z.coerce.number().min(2, "Minimum deposit is 2 ETB.").max(100000),
-  paymentMethod: z.enum(["TELEBIRR", "CBE_BIRR", "CBE_BANK", "OTHER"]),
+  paymentMethod: z.enum(["TELEBIRR", "CBE_BANK"]),
   transactionRef: z.string().trim().min(3, "Transaction reference is required.").max(100)
 });
 
 const withdrawalSchema = z.object({
   amount: z.coerce.number().min(10, "Minimum withdrawal is 10 ETB.").max(100000),
-  payoutMethod: z.enum(["TELEBIRR", "CBE_BIRR", "CBE_BANK"]),
+  payoutMethod: z.enum(["TELEBIRR", "CBE_BANK"]),
   accountInfo: z.string().trim().min(5, "Account or phone number is required.").max(120)
 });
 

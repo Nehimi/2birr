@@ -1,3 +1,7 @@
+function escapeMarkdown(text) {
+  return String(text || "").replace(/[_*[\]()~`>#+\-=|{}.!]/g, "\\$&");
+}
+
 /**
  * Sends a newly uploaded web deposit screenshot directly to Telegram admin channel/group
  * and/or admin IDs with Approve/Reject inline buttons, without saving any files to server disk.
@@ -26,12 +30,12 @@ export async function notifyTelegramDeposit({ deposit, user, fileBuffer, fileNam
 
   const caption = [
     "📸 *ከድረ-ገጽ (Website) የተላከ አዲስ የክፍያ ምስል*",
-    `👤 ተጠቃሚ፡ *${user.fullName}* (${user.email})`,
-    `📱 ስልክ፡ ${user.phone || "-"}`,
+    `👤 ተጠቃሚ፡ *${escapeMarkdown(user.fullName)}* (${escapeMarkdown(user.email)})`,
+    `📱 ስልክ፡ ${escapeMarkdown(user.phone || "-")}`,
     `💵 መጠን፡ *${deposit.amount} ብር*`,
-    `💳 የክፍያ ዘዴ፡ ${deposit.paymentMethod}`,
-    `🔖 የግብይት መለያ፡ \`${deposit.transactionRef}\``,
-    `🆔 የክፍያ ID: \`${deposit._id}\``,
+    `💳 የክፍያ ዘዴ፡ ${escapeMarkdown(deposit.paymentMethod)}`,
+    `🔖 የግብይት መለያ፡ \`${escapeMarkdown(deposit.transactionRef)}\``,
+    `🆔 የክፍያ ID: \`${escapeMarkdown(deposit._id)}\``,
   ].join("\n");
 
   const replyMarkup = JSON.stringify({
@@ -46,20 +50,25 @@ export async function notifyTelegramDeposit({ deposit, user, fileBuffer, fileNam
   for (const chatId of targets) {
     try {
       if (fileBuffer) {
+        const blob = new Blob([fileBuffer], { type: "image/png" });
         const form = new FormData();
         form.append("chat_id", chatId);
         form.append("caption", caption);
         form.append("parse_mode", "Markdown");
         form.append("reply_markup", replyMarkup);
-        form.append("photo", new Blob([fileBuffer]), fileName || "screenshot.png");
+        form.append("photo", blob, fileName || "screenshot.png");
 
-        await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+        const response = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
           method: "POST",
           body: form,
         });
+        const result = await response.json();
+        if (!result.ok) {
+          console.error("[TELEGRAM] Failed to send web deposit photo:", result);
+        }
       }
-    } catch {
-      // Never fail the HTTP deposit request if Telegram is unreachable
+    } catch (err) {
+      console.error("[TELEGRAM] Error sending web deposit notification:", err.message);
     }
   }
 }

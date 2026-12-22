@@ -16,7 +16,7 @@ const withdrawalSchema = new mongoose.Schema(
     },
     payoutMethod: {
       type: String,
-      enum: ["TELEBIRR", "CBE_BIRR", "CBE_BANK"],
+      enum: ["TELEBIRR", "CBE_BANK"],
       required: true
     },
     accountInfo: {

@@ -162,9 +162,7 @@ export default function WalletPage() {
               onChange={(e) => setPaymentMethod(e.target.value)}
             >
               <option value="TELEBIRR">ቴሌብር (Telebirr)</option>
-              <option value="CBE_BIRR">ንግድ ባንክ (CBE Birr)</option>
-              <option value="CBE_BANK">የባንክ ማስተላለፍ (CBE Bank)</option>
-              <option value="OTHER">ሌላ</option>
+              <option value="CBE_BANK">የኢትዮጵያ ንግድ ባንክ (CBE Bank)</option>
             </select>
           </div>
 
@@ -234,8 +232,7 @@ export default function WalletPage() {
               onChange={(e) => setPayoutMethod(e.target.value)}
             >
               <option value="TELEBIRR">ቴሌብር (Telebirr)</option>
-              <option value="CBE_BIRR">ንግድ ባንክ (CBE Birr)</option>
-              <option value="CBE_BANK">የባንክ አካውንት (CBE Bank)</option>
+              <option value="CBE_BANK">የኢትዮጵያ ንግድ ባንክ (CBE Bank)</option>
             </select>
           </div>
 

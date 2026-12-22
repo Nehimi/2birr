@@ -16,7 +16,7 @@ const depositSchema = new mongoose.Schema(
     },
     paymentMethod: {
       type: String,
-      enum: ["TELEBIRR", "CBE_BIRR", "CBE_BANK", "OTHER"],
+      enum: ["TELEBIRR", "CBE_BANK"],
       required: true
     },
     transactionRef: {
