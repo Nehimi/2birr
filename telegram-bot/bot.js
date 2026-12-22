@@ -859,37 +859,22 @@ class TwoBirrBot {
 
     if (uState.action === "register_phone") {
       const cleanPhone = text.trim().replace(/\s+/g, "");
-      if (!/^(?:\+251|251|0)?[97]\d{8}$/.test(cleanPhone)) {
-        return this.bot.sendMessage(chatId, "❌ እባክዎ ትክክለኛ የኢትዮጵያ ስልክ ቁጥር ብቻ ያስገቡ (ለምሳሌ 0911223344)። ፊደላት አይፈቀዱም!");
+      if (!/^\+?\d{9,13}$/.test(cleanPhone)) {
+        return this.bot.sendMessage(chatId, "❌ እባክዎ ትክክለኛ ስልክ ቁጥር ብቻ ያስገቡ (ቁጥሮች ብቻ)።");
       }
       uState.reg.phone = cleanPhone;
-      uState.action = "register_email";
-      this.userState.set(chatId, uState);
-      return this.bot.sendMessage(chatId, "📧 ኢሜል አድራሻዎን ያስገቡ (ለምሳሌ you@example.com)፡", { parse_mode: "Markdown" });
-    }
-
-    if (uState.action === "register_email") {
-      const emailNormalized = text.toLowerCase();
-      const existing = await User.findOne({ emailNormalized });
-      if (existing) {
-        return this.bot.sendMessage(chatId, "❌ ይህ ኢሜል አስቀድሞ ተመዝግቧል። እባክዎ ሌላ ኢሜል ያስገቡ፡");
-      }
-      uState.reg.email = text;
-      uState.reg.emailNormalized = emailNormalized;
       uState.action = "register_password";
       this.userState.set(chatId, uState);
-      return this.bot.sendMessage(chatId, "🔒 የሚስጥር ቁጥር (Password) ያስገቡ (ቢያንስ 8 ፊደላት)፡", { parse_mode: "Markdown" });
+      return this.bot.sendMessage(chatId, "🔒 የሚስጥር ቁጥር (Password) ያስገቡ (ቢያንስ 6 ፊደላት)፡", { parse_mode: "Markdown" });
     }
 
     if (uState.action === "register_password") {
-      if (text.length < 8) {
-        return this.bot.sendMessage(chatId, "❌ የሚስጥር ቁጥሩ ቢያንስ 8 ፊደላት መሆን አለበት። እንደገና ያስገቡ፡");
+      if (text.length < 6) {
+        return this.bot.sendMessage(chatId, "❌ የሚስጥር ቁጥሩ ቢያንስ 6 ፊደላት መሆን አለበት። እንደገና ያስገቡ፡");
       }
       const passwordHash = await bcrypt.hash(text, 10);
       const newUser = await User.create({
         fullName: uState.reg.fullName,
-        email: uState.reg.email.trim(),
-        emailNormalized: uState.reg.emailNormalized,
         phone: uState.reg.phone.trim(),
         passwordHash,
         role: "user",

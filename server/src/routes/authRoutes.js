@@ -9,8 +9,8 @@ const router = express.Router();
 
 const registerSchema = z.object({
   fullName: z.string().trim().min(2, "Full name must be at least 2 characters.").max(80),
-  phone: z.string().trim().regex(/^\+?\d{9,13}$/, "Valid phone number is required (9-13 digits)."),
-  password: z.string().min(6, "Password must be at least 6 characters.").max(128)
+  phone: z.string().trim().regex(/^(?:\+251|251|0)?[97]\d{8}$/, "Valid Ethiopian phone number is required (e.g., 0911223344)."),
+  password: z.string().min(8, "Password must be at least 8 characters.").max(128)
 });
 
 const loginSchema = z.object({
@@ -19,7 +19,7 @@ const loginSchema = z.object({
   identifier: z.string().trim().optional(),
   password: z.string().min(1, "Password is required.")
 }).refine((data) => data.phone || data.email || data.identifier, {
-  message: "Phone or email is required."
+  message: "ስልክ ቁጥር እና የሚስጥር ቁጥር ያስፈልጋል።"
 });
 
 function toSafeUser(user) {
@@ -42,7 +42,7 @@ router.post("/register", async (req, res, next) => {
         new AppError(
           400,
           ErrorCodes.VALIDATION_ERROR,
-          "Invalid registration details.",
+          "እባክዎ ትክክለኛ የመመዝገቢያ መረጃዎችን ያስገቡ።",
           parsed.error.flatten().fieldErrors
         )
       );
@@ -52,7 +52,7 @@ router.post("/register", async (req, res, next) => {
 
     const existingPhone = await User.findOne({ phone });
     if (existingPhone) {
-      return next(new AppError(409, ErrorCodes.DUPLICATE_EMAIL, "An account with this phone number already exists."));
+      return next(new AppError(409, ErrorCodes.DUPLICATE_EMAIL, "ይህ ስልክ ቁጥር አስቀድሞ ተመዝግቧል።"));
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
@@ -77,7 +77,7 @@ router.post("/login", async (req, res, next) => {
   try {
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {
-      return next(new AppError(400, ErrorCodes.VALIDATION_ERROR, "Phone/email and password are required."));
+      return next(new AppError(400, ErrorCodes.VALIDATION_ERROR, "ስልክ ቁጥር እና የሚስጥር ቁጥር ያስፈልጋል።"));
     }
 
     const { phone, email, identifier } = parsed.data;
@@ -87,11 +87,11 @@ router.post("/login", async (req, res, next) => {
     const user = await User.findOne(query).select("+passwordHash");
 
     if (!user || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
-      return next(new AppError(401, ErrorCodes.UNAUTHENTICATED, "Invalid phone/email or password."));
+      return next(new AppError(401, ErrorCodes.UNAUTHENTICATED, "የተሳሳተ ስልክ ቁጥር ወይም የሚስጥር ቁጥር።"));
     }
 
     if (user.status !== "active") {
-      return next(new AppError(403, ErrorCodes.FORBIDDEN, "This account is suspended."));
+      return next(new AppError(403, ErrorCodes.FORBIDDEN, "ይህ አካውንት ታግዷል።"));
     }
 
     const token = signAuthToken(user);
