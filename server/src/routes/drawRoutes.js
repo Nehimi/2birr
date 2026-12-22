@@ -80,18 +80,21 @@ router.get("/results", async (_req, res, next) => {
       draws.map(async (draw) => {
         const base = sanitizePublicDraw(draw);
         let winnerName = null;
+        let winnerPhone = null;
         if (draw.winningNumber != null) {
           const winningTicket = await Ticket.findOne({
             drawId: draw._id,
             selectedNumber: draw.winningNumber
-          }).populate("userId", "fullName");
+          }).populate("userId", "fullName phone");
           if (winningTicket && winningTicket.userId) {
             winnerName = winningTicket.userId.fullName;
+            winnerPhone = winningTicket.userId.phone;
           }
         }
         return {
           ...base,
-          winnerName: winnerName || "አሸናፊ አልተገኘም"
+          winnerName: winnerName || "አሸናፊ አልተገኘም",
+          winnerPhone: winnerPhone || "-"
         };
       })
     );

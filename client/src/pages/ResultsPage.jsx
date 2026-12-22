@@ -34,7 +34,7 @@ export default function ResultsPage() {
                   <div>
                     <strong style={{ fontSize: "1.05rem" }}>{r.title}</strong>
                     <div style={{ fontSize: "0.9rem", color: "var(--primary)", fontWeight: 700, marginTop: "4px" }}>
-                      አሸናፊ: {r.winnerName} (ቁጥር #{r.winningNumber})
+                      አሸናፊ: {r.winnerName} {r.winnerPhone !== "-" ? `(📱 ${r.winnerPhone})` : ""} (ቁጥር #{r.winningNumber})
                     </div>
                   </div>
                   <span className="badge badge-published">ተጠናቀቀ</span>

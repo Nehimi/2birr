@@ -52,7 +52,7 @@ if (!CONFIG.TELEGRAM_TOKEN || CONFIG.TELEGRAM_TOKEN === "your_telegram_bot_token
 }
 
 function escapeMarkdown(text) {
-  return String(text || "").replace(/[_*[\]()~`>#+\-=|{}.!]/g, "\\$&");
+  return String(text || "").replace(/[_*[\]()~`>+\-=|{}.!]/g, "\\$&");
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -259,10 +259,14 @@ class TwoBirrBot {
 
     if (!user) {
       this.userState.set(chatId, { action: "register_fullname", reg: {} });
-      return this.bot.sendMessage(
+      return this._sendBannerOrText(
         chatId,
-        "👋 *እንኳን ደህና መጡ ወደ ለቡና (2Birr.com) ሎተሪ ማዕከል!*\n\nለመጫወት እባክዎ መጀመሪያ ይመዝገቡ።\n\n📝 እባክዎ **ሙሉ ስምዎን** (Full Name) ያስገቡ፡",
-        { parse_mode: "Markdown" }
+        "☕🎰 *እንኳን ወደ ለቡና (LEBUNA) የ 2 ብር ዕድል ማዕከል በደህና መጡ!* 🎰☕\n\nበ 2 ብር ብቻ ተጫውተው ትልልቅ የገንዘብ ሽልማቶችን የሚያሸንፉበት አስተማማኝ እና ታማኝ መድረክ!\n\nየእርስዎን አካውንት በጥቂት ሰከንዶች ውስጥ ለማዘጋጀት፦\n📝 እባክዎ መጀመሪያ **ሙሉ ስምዎን** (Full Name) ያስገቡልን፡",
+        {
+          inline_keyboard: [
+            [{ text: "🔗 አስቀድመው አካውንት ካለዎት ኢሜል ያገናኙ", callback_data: "user_link" }],
+          ],
+        }
       );
     }
 
@@ -279,7 +283,10 @@ class TwoBirrBot {
       );
     }
 
-    const featuredDraw = await Draw.findOne({ status: "OPEN" }).sort({ closesAt: 1, createdAt: -1 });
+    const [featuredDraw, recentPublished] = await Promise.all([
+      Draw.findOne({ status: "OPEN" }).sort({ closesAt: 1, createdAt: -1 }),
+      Draw.find({ status: "PUBLISHED" }).sort({ updatedAt: -1 }).limit(3),
+    ]);
 
     const header = [
       "☕🎰 *ለቡና የ 2 ብር ዕድል መደቦች* 🎰☕",
@@ -289,6 +296,21 @@ class TwoBirrBot {
         ? `👤 *${escapeMarkdown(user.fullName)}*  |  💰 የኪስ ቦርሳ፡ *${user.walletBalance} ብር*`
         : "👋 *እንኳን ደህና መጡ!* ለመጫወትና ቲኬቶችን ለመከታተል አካውንትዎን ያገናኙ።",
     ];
+
+    if (recentPublished.length > 0) {
+      const tickerLines = [];
+      for (const pubDraw of recentPublished) {
+        if (pubDraw.winningNumber != null) {
+          const wt = await Ticket.findOne({ drawId: pubDraw._id, selectedNumber: pubDraw.winningNumber }).populate("userId", "fullName phone");
+          const winnerName = wt?.userId?.fullName ? escapeMarkdown(wt.userId.fullName) : "አሸናፊ";
+          const winnerPhone = wt?.userId?.phone ? ` (📱 ${escapeMarkdown(wt.userId.phone)})` : "";
+          tickerLines.push(`• 🏆 *${winnerName}*${winnerPhone} በዕጣ *${escapeMarkdown(pubDraw.title)}* — *${pubDraw.prizeAmount} ብር* አሸነፈ!`);
+        }
+      }
+      if (tickerLines.length > 0) {
+        header.push("", "📢 *የቀጥታ አሸናፊዎች (Live Winners Ticker):*", ...tickerLines);
+      }
+    }
 
     if (featuredDraw) {
       const bar = this._progressBar(featuredDraw.ticketsSold, featuredDraw.maxTickets);
@@ -372,6 +394,52 @@ class TwoBirrBot {
     const fullPath = path.join(UPLOADS_DIR, filename);
     fs.writeFileSync(fullPath, buffer);
     return { filename, fullPath, screenshotUrl: `/uploads/deposits/${filename}` };
+  }
+
+  async _broadcastWinnerAnnouncement(draw, winnerUser, winningTicket) {
+    const caption = [
+      "🎉🏆 *እንኳን ደስ አለዎት! አዲስ አሸናፊ ተገኝቷል!* 🏆🎉",
+      "",
+      `👤 አሸናፊ፡ *${escapeMarkdown(winnerUser.fullName)}*`,
+      `📱 ስልክ ቁጥር፡ *${escapeMarkdown(winnerUser.phone || "-")}*`,
+      `🎰 የዕድል መደብ፡ *${escapeMarkdown(draw.title)}*`,
+      `⭐ የወጣው ዕድለኛ ቁጥር፡ *#${draw.winningNumber}*`,
+      `💰 ያሸነፉት ሽልማት፡ *${draw.prizeAmount} ብር*`,
+      `🎟️ የቲኬት መለያ፡ \`${escapeMarkdown(winningTicket?.ticketCode || "-")}\``,
+      "",
+      "ለቡና — በ 2 ብር ብቻ ተጫውተው ይሸንፉ! ☕🎰",
+    ].join("\n");
+
+    const targets = new Set();
+    if (CONFIG.ADMIN_CHANNEL_ID) targets.add(CONFIG.ADMIN_CHANNEL_ID);
+    if (CONFIG.TARGET_CHANNELS) {
+      CONFIG.TARGET_CHANNELS.forEach((ch) => targets.add(ch));
+    }
+    for (const adminId of CONFIG.ADMINS) targets.add(adminId);
+
+    for (const target of targets) {
+      try {
+        if (fs.existsSync(BANNER_PATH)) {
+          await this.bot.sendPhoto(target, BANNER_PATH, { caption, parse_mode: "Markdown" });
+        } else {
+          await this.bot.sendMessage(target, caption, { parse_mode: "Markdown" });
+        }
+      } catch (err) {
+        Logger.warn("WINNER_ANNOUNCE", `Could not send winner photo to ${target}: ${err.message}`);
+      }
+    }
+
+    const userLink = await TelegramLink.findOne({ userId: winnerUser._id });
+    if (userLink) {
+      try {
+        if (fs.existsSync(BANNER_PATH)) {
+          await this.bot.sendPhoto(userLink.telegramId, BANNER_PATH, {
+            caption: `🎉 *እንኳን ደስ አለዎት!* እርስዎ በዕጣ *${escapeMarkdown(draw.title)}* በቁጥር *#${draw.winningNumber}* የ *${draw.prizeAmount} ብር* ሽልማት አሸንፈዋል! 💰🏆`,
+            parse_mode: "Markdown",
+          });
+        }
+      } catch {}
+    }
   }
 
   async _broadcastDepositToReviewers(deposit, user, photoSource, note = "") {
@@ -1416,24 +1484,27 @@ class TwoBirrBot {
   }
 
   async _showWinners(chatId) {
-    const published = await Draw.find({ status: "PUBLISHED" }).sort({ updatedAt: -1 }).limit(5);
+    const published = await Draw.find({ status: "PUBLISHED" }).sort({ updatedAt: -1 }).limit(10);
     if (!published.length) {
-      return this.bot.sendMessage(chatId, "🏆 No published draw results yet.");
+      return this.bot.sendMessage(chatId, "🏆 እስካሁን የተወጣ የዕድል መደብ የለም። የመጀመሪያው አሸናፊ ለመሆን አሁን ይጫወቱ!");
     }
     const lines = await Promise.all(
       published.map(async (d) => {
-        let winnerName = "No winner";
+        let winnerInfo = "አሸናፊ አልተገኘም";
         if (d.winningNumber != null) {
           const wt = await Ticket.findOne({ drawId: d._id, selectedNumber: d.winningNumber }).populate(
             "userId",
-            "fullName"
+            "fullName phone"
           );
-          if (wt?.userId?.fullName) winnerName = wt.userId.fullName;
+          if (wt?.userId?.fullName) {
+            winnerInfo = `${escapeMarkdown(wt.userId.fullName)} (📱 ${escapeMarkdown(wt.userId.phone || "-")})`;
+          }
         }
-        return `🏆 *${d.title}*\n⭐ Winning Number: *#${d.winningNumber ?? "-"}* | 👤 Winner: *${winnerName}*\n💰 Prize: *${d.prizeAmount} ETB*`;
+        return `🏆 *${escapeMarkdown(d.title)}*\n⭐ የወጣው ቁጥር፡ *#${d.winningNumber ?? "-"}*  |  👤 አሸናፊ፡ *${winnerInfo}*\n💰 የሽልማት መጠን፡ *${d.prizeAmount} ብር*`;
       })
     );
-    return this.bot.sendMessage(chatId, lines.join("\n\n"), { parse_mode: "Markdown" });
+    const text = `🏆 *የለቡና (2Birr.com) የቀጥታ አሸናፊዎች ዝርዝር (Live Winners)* 🏆\n\n${lines.join("\n\n")}`;
+    return this.bot.sendMessage(chatId, text, { parse_mode: "Markdown" });
   }
 
   async _showStats(chatId) {
