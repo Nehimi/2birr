@@ -9,8 +9,8 @@ const router = express.Router();
 
 const registerSchema = z.object({
   fullName: z.string().trim().min(2, "Full name must be at least 2 characters.").max(80),
-  phone: z.string().trim().regex(/^(?:\+251|251|0)?[97]\d{8}$/, "Valid Ethiopian phone number is required (e.g., 0911223344)."),
-  password: z.string().min(8, "Password must be at least 8 characters.").max(128)
+  phone: z.string().trim().regex(/^\+?\d{9,13}$/, "Valid phone number is required (9-13 digits)."),
+  password: z.string().min(6, "Password must be at least 6 characters.").max(128)
 });
 
 const loginSchema = z.object({
@@ -18,8 +18,6 @@ const loginSchema = z.object({
   email: z.string().trim().optional(),
   identifier: z.string().trim().optional(),
   password: z.string().min(1, "Password is required.")
-}).refine((data) => data.phone || data.email || data.identifier, {
-  message: "ስልክ ቁጥር እና የሚስጥር ቁጥር ያስፈልጋል።"
 });
 
 function toSafeUser(user) {
@@ -75,18 +73,17 @@ router.post("/register", async (req, res, next) => {
 
 router.post("/login", async (req, res, next) => {
   try {
-    const parsed = loginSchema.safeParse(req.body);
-    if (!parsed.success) {
+    const rawPhone = req.body.phone || req.body.email || req.body.identifier || "";
+    const cleanPhone = String(rawPhone).trim();
+    const password = req.body.password || "";
+
+    if (!cleanPhone || !password) {
       return next(new AppError(400, ErrorCodes.VALIDATION_ERROR, "ስልክ ቁጥር እና የሚስጥር ቁጥር ያስፈልጋል።"));
     }
 
-    const { phone, email, identifier } = parsed.data;
-    const loginKey = phone || email || identifier;
-    const query = loginKey.includes("@") ? { email: loginKey } : { phone: loginKey };
+    const user = await User.findOne({ phone: cleanPhone }).select("+passwordHash");
 
-    const user = await User.findOne(query).select("+passwordHash");
-
-    if (!user || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
       return next(new AppError(401, ErrorCodes.UNAUTHENTICATED, "የተሳሳተ ስልክ ቁጥር ወይም የሚስጥር ቁጥር።"));
     }
 

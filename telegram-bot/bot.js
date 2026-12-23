@@ -8,9 +8,18 @@ import dotenv from "dotenv";
 import mongoose from "mongoose";
 import TelegramBot from "node-telegram-bot-api";
 import bcrypt from "bcryptjs";
+import express from "express";
 import { User, Deposit, Withdrawal, Draw, Ticket, AuditEvent, TelegramLink } from "./models.js";
 
 dotenv.config();
+
+const webApp = express();
+const PORT = process.env.PORT || 3000;
+webApp.get("/", (_req, res) => res.send("Lebuna Telegram Bot is running."));
+webApp.get("/health", (_req, res) => res.status(200).json({ status: "ok" }));
+webApp.listen(PORT, () => {
+  console.log(`Telegram Bot keep-alive web server listening on port ${PORT}`);
+});
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
