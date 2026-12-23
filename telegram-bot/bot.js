@@ -734,7 +734,11 @@ class TwoBirrBot {
       state.payoutMethod = data.split(":")[1];
       state.action = "withdraw_account";
       this.userState.set(chatId, state);
-      return this.bot.sendMessage(chatId, "📱 የእርስዎን *ስልክ ቁጥር* ወይም *የባንክ አካውንት ቁጥር* ያስገቡ (ለምሳሌ 0911223344)፡", {
+
+      const exampleHint = state.payoutMethod === "TELEBIRR" ? "0964XXXXXX" : "100024XXXXXX";
+      const methodTitle = state.payoutMethod === "TELEBIRR" ? "የቴሌብር ስልክ ቁጥር" : "የንግድ ባንክ (CBE) አካውንት ቁጥር";
+
+      return this.bot.sendMessage(chatId, `📱 ${methodTitle}ዎን ያስገቡ (ለምሳሌ *${exampleHint}*)፡`, {
         parse_mode: "Markdown",
       });
     }
