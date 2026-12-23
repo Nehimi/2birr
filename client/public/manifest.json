@@ -1,0 +1,16 @@
+{
+  "name": "ለቡና (Lebuna) - 2 ETB Lottery",
+  "short_name": "ለቡና",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#054e3d",
+  "theme_color": "#054e3d",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

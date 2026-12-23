@@ -9,6 +9,7 @@ import ResultsPage from "./pages/ResultsPage.jsx";
 import AuthPage from "./pages/AuthPage.jsx";
 import AdminPage from "./pages/AdminPage.jsx";
 import AboutPage from "./pages/AboutPage.jsx";
+import InstallPwaBanner from "./components/InstallPwaBanner.jsx";
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -83,6 +84,7 @@ function Layout({ children }) {
       </header>
 
       <main className="container">{children}</main>
+      <InstallPwaBanner />
 
       <nav className="bottom-nav">
         <NavLink to="/" end className="bottom-nav-item">
