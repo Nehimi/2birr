@@ -471,13 +471,13 @@ class TwoBirrBot {
 
   async _broadcastDepositToReviewers(deposit, user, photoSource, note = "") {
     const caption = [
-      "📸 *ያልተረጋገጠ የክፍያ ምስል*",
-      `👤 ተጠቃሚ፡ *${escapeMarkdown(user.fullName)}* (${escapeMarkdown(user.email)})`,
-      `📱 ስልክ፡ ${user.phone}`,
-      `💵 መጠን፡ *${deposit.amount} ብር*`,
+      "📸 ያልተረጋገጠ የክፍያ ምስል",
+      `👤 ተጠቃሚ፡ ${user.fullName}`,
+      `📱 ስልክ፡ ${user.phone || "-"}`,
+      `💵 መጠን፡ ${deposit.amount} ብር`,
       `💳 የክፍያ ዘዴ፡ ${deposit.paymentMethod}`,
-      `🔖 የግብይት መለያ፡ \`${deposit.transactionRef}\``,
-      `🆔 የክፍያ ID: \`${deposit._id}\``,
+      `🔖 የግብይት መለያ፡ ${deposit.transactionRef}`,
+      `🆔 የክፍያ ID: ${deposit._id}`,
       note ? `📝 ማስታወሻ: ${note}` : "",
     ]
       .filter(Boolean)
@@ -502,7 +502,6 @@ class TwoBirrBot {
       try {
         await this.bot.sendPhoto(target, photoSource, {
           caption,
-          parse_mode: "Markdown",
           reply_markup: keyboard,
         });
       } catch (err) {
@@ -883,7 +882,7 @@ class TwoBirrBot {
       this.adminState.delete(chatId);
       const regex = new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
       const users = await User.find({
-        $or: [{ email: regex }, { phone: regex }, { fullName: regex }],
+        $or: [{ phone: regex }, { fullName: regex }],
       }).limit(5);
 
       if (!users.length) {
@@ -894,7 +893,7 @@ class TwoBirrBot {
       const lines = users
         .map(
           (u) =>
-            `👤 *${u.fullName}*\n📧 ${u.email} | 📱 ${u.phone}\n💰 Wallet: *${u.walletBalance} ETB* | Status: ${u.status}`
+            `👤 *${u.fullName}*\n📱 ${u.phone}\n💰 Wallet: *${u.walletBalance} ETB* | Status: ${u.status}`
         )
         .join("\n\n");
       return this.bot.sendMessage(chatId, lines, {
@@ -1138,10 +1137,9 @@ class TwoBirrBot {
     }
   }
 
-  // ── Admin Views & Decisions ───────────────────────────────────────────────
   async _showPendingDeposits(chatId) {
     const pending = await Deposit.find({ status: "PENDING" })
-      .populate("userId", "fullName email phone")
+      .populate("userId", "fullName phone")
       .sort({ createdAt: 1 })
       .limit(10);
 
@@ -1152,14 +1150,14 @@ class TwoBirrBot {
     }
 
     for (const dep of pending) {
-      const user = dep.userId || { fullName: "ያልታወቀ", email: "-", phone: "-" };
+      const user = dep.userId || { fullName: "ያልታወቀ", phone: "-" };
       const caption = [
-        `📸 *ያልተረጋገጠ ክፍያ*`,
-        `👤 ${escapeMarkdown(user.fullName)} (${escapeMarkdown(user.email)})`,
+        "📸 ያልተረጋገጠ ክፍያ",
+        `👤 ተጠቃሚ፡ ${user.fullName}`,
         `📱 ስልክ: ${user.phone}`,
-        `💵 *${dep.amount} ብር* በ ${dep.paymentMethod}`,
-        `🔖 መለያ: \`${dep.transactionRef}\``,
-        `🆔 \`${dep._id}\``,
+        `💵 መጠን: ${dep.amount} ብር በ ${dep.paymentMethod}`,
+        `🔖 መለያ: ${dep.transactionRef}`,
+        `🆔 ID: ${dep._id}`,
       ].join("\n");
 
       const keyboard = {
@@ -1173,15 +1171,18 @@ class TwoBirrBot {
 
       const fileId = dep.screenshotUrl && dep.screenshotUrl.startsWith("telegram-file:") ? dep.screenshotUrl.replace("telegram-file:", "") : null;
       if (fileId) {
-        await this.bot.sendPhoto(chatId, fileId, { caption, parse_mode: "Markdown", reply_markup: keyboard });
+        await this.bot.sendPhoto(chatId, fileId, { caption, reply_markup: keyboard }).catch(async () => {
+          await this.bot.sendMessage(chatId, caption, { reply_markup: keyboard });
+        });
       } else {
         const filename = path.basename(dep.screenshotUrl || "");
         const localPath = path.join(UPLOADS_DIR, filename);
         if (filename && fs.existsSync(localPath)) {
-          await this.bot.sendPhoto(chatId, localPath, { caption, parse_mode: "Markdown", reply_markup: keyboard });
+          await this.bot.sendPhoto(chatId, localPath, { caption, reply_markup: keyboard }).catch(async () => {
+            await this.bot.sendMessage(chatId, caption, { reply_markup: keyboard });
+          });
         } else {
           await this.bot.sendMessage(chatId, caption, {
-            parse_mode: "Markdown",
             reply_markup: keyboard,
           });
         }
@@ -1279,10 +1280,10 @@ class TwoBirrBot {
     }
 
     for (const wd of pending) {
-      const user = wd.userId || { fullName: "ያልታወቀ", email: "-" };
+      const user = wd.userId || { fullName: "ያልታወቀ" };
       const text = [
         `💸 *የገንዘብ ማውጣት ጥያቄ*`,
-        `👤 ${escapeMarkdown(user.fullName)} (${escapeMarkdown(user.email)})`,
+        `👤 ${escapeMarkdown(user.fullName)}`,
         `💵 *${wd.amount} ብር* በ ${escapeMarkdown(wd.payoutMethod)}`,
         `🏦 አካውንት: \`${escapeMarkdown(wd.accountInfo)}\``,
         `🆔 \`${escapeMarkdown(wd._id)}\``,

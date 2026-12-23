@@ -1,10 +1,9 @@
-function escapeMarkdown(text) {
-  return String(text || "").replace(/[_*[\]()~`>#+\-=|{}.!]/g, "\\$&");
-}
+import { Deposit } from "../models/Deposit.js";
 
 /**
  * Sends a newly uploaded web deposit screenshot directly to Telegram admin channel/group
  * and/or admin IDs with Approve/Reject inline buttons, using in-memory Blob streaming without writing to server disk.
+ * Captures the resulting Telegram file_id so the admin bot can also display the photo in Pending Deposits.
  * No-ops gracefully when TELEGRAM_TOKEN is not configured.
  */
 export async function notifyTelegramDeposit({ deposit, user, fileBuffer, fileName }) {
@@ -29,13 +28,13 @@ export async function notifyTelegramDeposit({ deposit, user, fileBuffer, fileNam
   if (targets.size === 0) return;
 
   const caption = [
-    "📸 *ከድረ-ገጽ (Website) የተላከ አዲስ የክፍያ ምስል*",
-    `👤 ተጠቃሚ፡ *${escapeMarkdown(user.fullName)}*`,
-    `📱 ስልክ፡ ${escapeMarkdown(user.phone || "-")}`,
-    `💵 መጠን፡ *${deposit.amount} ብር*`,
-    `💳 የክፍያ ዘዴ፡ ${escapeMarkdown(deposit.paymentMethod)}`,
-    `🔖 የግብይት መለያ፡ \`${escapeMarkdown(deposit.transactionRef)}\``,
-    `🆔 የክፍያ ID: \`${escapeMarkdown(deposit._id)}\``,
+    "📸 ከድረ-ገጽ (Website) የተላከ አዲስ የክፍያ ምስል",
+    `👤 ተጠቃሚ፡ ${user.fullName}`,
+    `📱 ስልክ፡ ${user.phone || "-"}`,
+    `💵 መጠን፡ ${deposit.amount} ብር`,
+    `💳 የክፍያ ዘዴ፡ ${deposit.paymentMethod}`,
+    `🔖 የግብይት መለያ፡ ${deposit.transactionRef}`,
+    `🆔 የክፍያ ID: ${deposit._id}`,
   ].join("\n");
 
   const replyMarkup = JSON.stringify({
@@ -47,6 +46,8 @@ export async function notifyTelegramDeposit({ deposit, user, fileBuffer, fileNam
     ],
   });
 
+  let capturedFileId = null;
+
   for (const chatId of targets) {
     try {
       if (fileBuffer) {
@@ -54,7 +55,6 @@ export async function notifyTelegramDeposit({ deposit, user, fileBuffer, fileNam
         const form = new FormData();
         form.append("chat_id", chatId);
         form.append("caption", caption);
-        form.append("parse_mode", "Markdown");
         form.append("reply_markup", replyMarkup);
         form.append("photo", blob, fileName || "screenshot.png");
 
@@ -63,12 +63,27 @@ export async function notifyTelegramDeposit({ deposit, user, fileBuffer, fileNam
           body: form,
         });
         const result = await response.json();
-        if (!result.ok) {
+        if (result.ok && result.result?.photo) {
+          const photos = result.result.photo;
+          const bestPhoto = photos[photos.length - 1];
+          if (bestPhoto?.file_id && !capturedFileId) {
+            capturedFileId = bestPhoto.file_id;
+          }
+        } else {
           console.error("[TELEGRAM] Failed to send web deposit photo:", result);
         }
       }
     } catch (err) {
       console.error("[TELEGRAM] Error sending web deposit notification:", err.message);
     }
+  }
+
+  if (capturedFileId) {
+    try {
+      await Deposit.updateOne(
+        { _id: deposit._id },
+        { $set: { screenshotUrl: `telegram-file:${capturedFileId}` } }
+      );
+    } catch {}
   }
 }
