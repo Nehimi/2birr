@@ -1,10 +1,4 @@
-/**
- * ╔══════════════════════════════════════════════════════════════════════════╗
- * ║         ለቡና (LEBUNA) TELEGRAM ADMIN & SCREENSHOT BOT                   ║
- * ║         Modeled after tibeb-admin-bot                                    ║
- * ║         Supports @tibeb_pre_engineering channel & admin verification     ║
- * ╚══════════════════════════════════════════════════════════════════════════╝
- */
+
 
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -92,6 +86,7 @@ class TwoBirrBot {
         { command: "tickets", description: "🎟️ የእኔን ቲኬቶች ይመልከቱ" },
         { command: "wallet", description: "💰 የኪስ ቦርሳ እና ክፍያ" },
         { command: "winners", description: "🏆 የቅርብ ጊዜ አሸናፊዎች" },
+        { command: "rules", description: "📜 የዕጣ ህጎች እና ደንቦች" },
         { command: "clear", description: "🧹 የውይይት ታሪክ አጽዳ" },
       ])
       .catch(() => {});
@@ -148,15 +143,15 @@ class TwoBirrBot {
     this.menus = {
       adminMain: {
         inline_keyboard: [
-          [{ text: "📸 ያልተረጋገጡ ገቢዎች (Pending Deposits)", callback_data: "admin_pending_deposits" }],
-          [{ text: "💸 ያልተከፈሉ ወጪዎች (Pending Withdrawals)", callback_data: "admin_pending_withdrawals" }],
-          [{ text: "🔍 ተጠቃሚ መፈለጊያ (User Lookup)", callback_data: "admin_search_user" }],
-          [{ text: "🎰 የዕድል መደቦች (Draws Overview)", callback_data: "admin_draws" }],
-          [{ text: "📊 አጠቃላይ ስታቲስቲክስ (Platform Stats)", callback_data: "admin_stats" }],
-          [{ text: "🌐 ድረ-ገጹን ክፈት (Open Website)", url: CONFIG.WEBSITE_URL }],
+          [{ text: "📸 Pending Deposits", callback_data: "admin_pending_deposits" }],
+          [{ text: "💸 Pending Withdrawals", callback_data: "admin_pending_withdrawals" }],
+          [{ text: "🔍 User Lookup", callback_data: "admin_search_user" }],
+          [{ text: "🎰 Draws Overview", callback_data: "admin_draws" }],
+          [{ text: "📊 Platform Stats", callback_data: "admin_stats" }],
+          [{ text: "🌐Open Website", url: CONFIG.WEBSITE_URL }],
           [
-            { text: "🎮 የተጠቃሚ ውድድር (Play Mode)", callback_data: "user_mode" },
-            { text: "🧹 ታሪክ አጽዳ (Clean History)", callback_data: "clean_history" },
+            { text: "🎮 Play Mode", callback_data: "user_mode" },
+            { text: "🧹Clean History", callback_data: "clean_history" },
           ],
         ],
       },
@@ -253,7 +248,7 @@ class TwoBirrBot {
     });
   }
 
-  async sendStartMenu(chatId, telegramId, forceUserMode = false) {
+  async sendStartMenu(chatId, telegramId, forceUserMode = false, skipMembership = false) {
     const link = await TelegramLink.findOne({ telegramId: String(telegramId) }).populate("userId");
     const user = link?.userId || null;
 
@@ -261,18 +256,20 @@ class TwoBirrBot {
       this.userState.set(chatId, { action: "register_fullname", reg: {} });
       return this._sendBannerOrText(
         chatId,
-        "☕🎰 *እንኳን ወደ ለቡና (LEBUNA) የ 2 ብር ዕድል ማዕከል በደህና መጡ!* 🎰☕\n\nበ 2 ብር ብቻ ተጫውተው ትልልቅ የገንዘብ ሽልማቶችን የሚያሸንፉበት አስተማማኝ እና ታማኝ መድረክ!\n\nየእርስዎን አካውንት በጥቂት ሰከንዶች ውስጥ ለማዘጋጀት፦\n📝 እባክዎ መጀመሪያ **ሙሉ ስምዎን** (Full Name) ያስገቡልን፡",
+        "☕️🎰 **ለቡና | የዕድል መድረክ** 🎰☕️\n\nሰላም! 👋 ወደ ለቡና እንኳን በደህና መጡ።\n\nበ 2 ብር ብቻ ተጫውተው ትልልቅ የገንዘብ ሽልማቶችን የሚያሸንፉበት አስተማማኝ መድረክ!\n\nየእርስዎን አካውንት በጥቂት ሰከንዶች ውስጥ ለማዘጋጀት፦\n📝 እባክዎ መጀመሪያ **ሙሉ ስምዎን** (Full Name) ያስገቡልን፡",
         {
           inline_keyboard: [
-            [{ text: "🔗 አስቀድመው አካውንት ካለዎት ኢሜል ያገናኙ", callback_data: "user_link" }],
+            [{ text: "🔗 አካውንት ማገናኛ", callback_data: "user_link" }],
           ],
         }
       );
     }
 
-    const isMember = await this.checkMembership(telegramId);
-    if (!isMember) {
-      return this.sendMembershipPrompt(chatId);
+    if (!skipMembership) {
+      const isMember = await this.checkMembership(telegramId);
+      if (!isMember) {
+        return this.sendMembershipPrompt(chatId);
+      }
     }
 
     if (!forceUserMode && this.isAdmin(telegramId)) {
@@ -289,40 +286,74 @@ class TwoBirrBot {
     ]);
 
     const header = [
-      "☕🎰 *ለቡና የ 2 ብር ዕድል መደቦች* 🎰☕",
-      "_በ 2 ብር ብቻ ይጫወቱ፣ ትልቅ ሽልማት ያሸንፉ!_",
+      "☕️🎰 **ለቡና | የዕድል መድረክ** 🎰☕️",
       "",
-      user
-        ? `👤 *${escapeMarkdown(user.fullName)}*  |  💰 የኪስ ቦርሳ፡ *${user.walletBalance} ብር*`
-        : "👋 *እንኳን ደህና መጡ!* ለመጫወትና ቲኬቶችን ለመከታተል አካውንትዎን ያገናኙ።",
+      `ሰላም *${escapeMarkdown(user.fullName)}*! 👋 ወደ ለቡና እንኳን በደህና መጡ።`,
+      "",
+      `👤 **የተጠቃሚ ስም:** ${escapeMarkdown(user.fullName)}`,
+      `💰 **የኪስ ቦርሳ:** ${user.walletBalance} ብር`,
+      "",
+      "━━━━━━━━━━━━━━━━━━",
+      "",
+      "🔥 **ንቁ የዕጣ መረጃ**",
+      ""
     ];
-
-    if (recentPublished.length > 0) {
-      const tickerLines = [];
-      for (const pubDraw of recentPublished) {
-        if (pubDraw.winningNumber != null) {
-          const wt = await Ticket.findOne({ drawId: pubDraw._id, selectedNumber: pubDraw.winningNumber }).populate("userId", "fullName phone");
-          const winnerName = wt?.userId?.fullName ? escapeMarkdown(wt.userId.fullName) : "አሸናፊ";
-          const winnerPhone = wt?.userId?.phone ? ` (📱 ${escapeMarkdown(wt.userId.phone)})` : "";
-          tickerLines.push(`• 🏆 *${winnerName}*${winnerPhone} በዕጣ *${escapeMarkdown(pubDraw.title)}* — *${pubDraw.prizeAmount} ብር* አሸነፈ!`);
-        }
-      }
-      if (tickerLines.length > 0) {
-        header.push("", "📢 *የቀጥታ አሸናፊዎች (Live Winners Ticker):*", ...tickerLines);
-      }
-    }
 
     if (featuredDraw) {
       const bar = this._progressBar(featuredDraw.ticketsSold, featuredDraw.maxTickets);
       header.push(
+        `☕️ **${escapeMarkdown(featuredDraw.title)}**`,
         "",
-        `🔥 *ንቁ የዕድል መደብ፡* ${featuredDraw.title}`,
-        `🏆 ሽልማት፡ *${featuredDraw.prizeAmount} ብር*  |  💵 የቲኬት ዋጋ፡ *${featuredDraw.ticketPrice} ብር*`,
-        `🎟️ የተሸጠ፡ *${featuredDraw.ticketsSold}/${featuredDraw.maxTickets}*  ${bar}`
+        `🏆 የሽልማት መጠን: ${featuredDraw.prizeAmount} ብር`,
+        `🎟️ የአንድ ቲኬት ዋጋ: ${featuredDraw.ticketPrice} ብር`,
+        "",
+        "📊 **የቲኬት ሁኔታ**",
+        "",
+        bar,
+        "",
+        `${featuredDraw.ticketsSold} / ${featuredDraw.maxTickets} ቲኬቶች`
       );
     } else {
-      header.push("", "⏳ _አሁን ምንም ክፍት መደብ የለም — እባክዎ ቆይተው ይመለሱ!_");
+      header.push("⏳ _አሁን ምንም ክፍት ዕጣ የለም — እባክዎ ቆይተው ይመለሱ!_");
     }
+
+    header.push(
+      "",
+      "━━━━━━━━━━━━━━━━━━",
+      "",
+      "🏆 **የተረጋገጡ አሸናፊዎች**"
+    );
+
+    if (recentPublished.length > 0) {
+      const medals = ["🥇", "🥈", "🥉"];
+      for (let i = 0; i < recentPublished.length; i++) {
+        const pubDraw = recentPublished[i];
+        if (pubDraw.winningNumber != null) {
+          const wt = await Ticket.findOne({ drawId: pubDraw._id, selectedNumber: pubDraw.winningNumber }).populate("userId", "fullName");
+          const winnerName = wt?.userId?.fullName ? escapeMarkdown(wt.userId.fullName) : "አሸናፊ";
+          header.push(
+            "",
+            `${medals[i] || "🏆"} ${winnerName}`,
+            `💰 ${pubDraw.prizeAmount} ብር | ${escapeMarkdown(pubDraw.title)}`
+          );
+        }
+      }
+    } else {
+      header.push("", "🌟 _የመጀመሪያው አሸናፊ ለመሆን አሁን ይጫወቱ!_");
+    }
+
+    header.push(
+      "",
+      "━━━━━━━━━━━━━━━━━━",
+      "",
+      "📌 **አስፈላጊ መረጃ**",
+      "• የዕጣ ህጎችን ያንብቡ።",
+      "• የክፍያ እና የሽልማት ሁኔታዎችን ያረጋግጡ።",
+      "• የዕጣ ውጤቶች በግልጽነት ይታወቃሉ።",
+      "• የዕድሜና የህግ መስፈርቶች ይከበራሉ።",
+      "",
+      "☕️ **ለቡና – ግልጽነት፣ እምነት እና ደስታ!**"
+    );
 
     const keyboard = [];
     if (user && featuredDraw) {
@@ -347,26 +378,23 @@ class TwoBirrBot {
       ]);
     } else {
       keyboard.push([
-        { text: "🔗 ለመጫወት አካውንት ያገናኙ", callback_data: "user_link" },
+        { text: "🔗 አካውንት ማገናኛ", callback_data: "user_link" },
       ]);
       keyboard.push([
         { text: "🎰 ንቁ መደቦች", callback_data: "user_draws" },
         { text: "🏆 አሸናፊዎች", callback_data: "user_winners" },
       ]);
-      keyboard.push([
-        { text: "📸 የክፍያ ምስል ላክ", callback_data: "user_quick_screenshot" },
-      ]);
     }
 
     if (this.isAdmin(telegramId)) {
-      keyboard.push([{ text: "🌐 Open Website (ለቡና)", url: CONFIG.WEBSITE_URL }]);
+      keyboard.push([{ text: "🌐 ድረ-ገጹን ክፈት (Website)", url: CONFIG.WEBSITE_URL }]);
       keyboard.push([
         { text: "🛡️ Admin Panel", callback_data: "admin_panel" },
         { text: "🧹 Clean History", callback_data: "clean_history" },
       ]);
     } else {
       keyboard.push([
-        { text: "🌐 Open Website (ለቡና)", url: CONFIG.WEBSITE_URL },
+        { text: "🌐 ድረ-ገጹን ክፈት (Website)", url: CONFIG.WEBSITE_URL },
         { text: "🧹 Clean History", callback_data: "clean_history" },
       ]);
     }
@@ -522,6 +550,10 @@ class TwoBirrBot {
       await this._showWinners(msg.chat.id);
     });
 
+    this.bot.onText(/^\/rules/, async (msg) => {
+      await this._showRules(msg.chat.id);
+    });
+
     this.bot.onText(/^\/clear/, async (msg) => {
       await this._cleanHistory(msg.chat.id, msg.message_id, msg.from.id);
     });
@@ -618,6 +650,12 @@ class TwoBirrBot {
     }
 
     // ── User Menu Actions ──
+    if (data === "cancel_flow") {
+      this.adminState.delete(chatId);
+      this.userState.delete(chatId);
+      return this.sendStartMenu(chatId, from.id, false, true);
+    }
+
     if (data === "clean_history") {
       return this._cleanHistory(chatId, message.message_id, from.id);
     }
@@ -635,15 +673,15 @@ class TwoBirrBot {
     }
 
     if (data === "user_link") {
-      this.userState.set(chatId, { action: "link_email" });
-      return this.bot.sendMessage(chatId, "📧 በለቡና (2Birr.com) ላይ የተመዘገቡበትን *ኢሜል አድራሻ* ያስገቡ፡", {
+      this.userState.set(chatId, { action: "link_phone" });
+      return this.bot.sendMessage(chatId, "📱 ለቡና ድረ-ገጽ (lebuna.vercel.app) ላይ የተመዘገቡበትን *ስልክ ቁጥር* ያስገቡ፡", {
         parse_mode: "Markdown",
       });
     }
 
     if (data === "user_unlink") {
       await TelegramLink.deleteOne({ telegramId });
-      return this.bot.sendMessage(chatId, "🔓 የለቡና (2Birr.com) አካውንትዎ ተላቆአል።", {
+      return this.bot.sendMessage(chatId, "🔓 የለቡና አካውንትዎ ተላቆአል።", {
         reply_markup: this.menus.userUnlinked,
       });
     }
@@ -892,11 +930,11 @@ class TwoBirrBot {
       return this.sendStartMenu(chatId, telegramId);
     }
 
-    if (uState.action === "link_email") {
-      const emailNormalized = text.toLowerCase();
-      const user = await User.findOne({ emailNormalized });
+    if (uState.action === "link_phone") {
+      const cleanPhone = text.trim().replace(/\s+/g, "");
+      const user = await User.findOne({ phone: cleanPhone });
       if (!user) {
-        return this.bot.sendMessage(chatId, "❌ No ለቡና (Lebuna) account found with that email. Try again or /start to cancel.");
+        return this.bot.sendMessage(chatId, "❌ በዛ ስልክ ቁጥር የተመዘገበ የለቡና አካውንት አልተገኘም። እባክዎ እንደገና ይሞክሩ ወይም /start ብለው ይመዝገቡ።");
       }
       await TelegramLink.findOneAndUpdate(
         { telegramId },
@@ -906,7 +944,7 @@ class TwoBirrBot {
       this.userState.delete(chatId);
       return this.bot.sendMessage(
         chatId,
-        `✅ Linked to *${user.fullName}* (${user.email})!\n💰 Current Wallet: *${user.walletBalance} ETB*`,
+        `✅ አካውንትዎ ተሳክቶ ተገናኝቷል! 👤 *${escapeMarkdown(user.fullName)}* (${user.phone})\n💰 የኪס ቦርሳ ቀሪ ሂሳብ፡ *${user.walletBalance} ብር*`,
         { parse_mode: "Markdown", reply_markup: this.menus.userLinked }
       );
     }
@@ -1490,6 +1528,38 @@ class TwoBirrBot {
     );
     const text = `🏆 *የለቡና (2Birr.com) የቀጥታ አሸናፊዎች ዝርዝር (Live Winners)* 🏆\n\n${lines.join("\n\n")}`;
     return this.bot.sendMessage(chatId, text, { parse_mode: "Markdown" });
+  }
+
+  async _showRules(chatId) {
+    const text = [
+      "📜 *ለቡና (Lebuna) — የዕጣ ህጎች እና ደንቦች* 📜",
+      "",
+      "1. *ተሳትፎ እና ብቁነት:*",
+      "ማንኛውም ተጠቃሚ በ 2 ብር ብቻ ንቁ በሆኑ የዕጣ መደቦች ላይ መሳተፍ እና ዕድሉን መሞከር ይችላል።",
+      "",
+      "2. *የክፍያ ማረጋገጫ:*",
+      "የገንዘብ ገቢ (Deposit) በሚደረግበት ጊዜ ትክክለኛ የክፍያ ቅጽበታዊ ገጽ እይታ (Screenshot) እና የግብይት መለያ (Transaction ID) መቅረብ አለበት። አስተዳዳሪዎች በአጭር ጊዜ ውስጥ ያረጋግጣሉ።",
+      "",
+      "3. *አሸናፊዎች መመረጥ:*",
+      "ዕጣዎች ሲዘጉ ስርዓቱ በራስ-ሰር አሸናፊውን ቁጥር ይመርጣል፤ ውጤቱም በግልጽ ታቶ ለአሸናፊዎች ይፋ ይደረጋል።",
+      "",
+      "4. *ገንዘብ ማውጣት (Withdrawal):*",
+      "ያሸነፉትን ወይም በኪስ ቦርሳዎ ያለውን ገንዘብ በማንኛውም ሰዓት ወደ ቴሌብር ወይም ንግድ ባንክ ማውጣት ይጠይቃሉ።",
+      "",
+      "5. *ህጋዊነት እና ግልጽነት:*",
+      "መድረኩ 100% ግልጽነትን እና ፍትሃዊነትን ያስቀድማል።",
+      "",
+      "☕️ *ለቡና – ግልጽነት፣ እምነት እና ደስታ!*"
+    ].join("\n");
+
+    return this.bot.sendMessage(chatId, text, {
+      parse_mode: "Markdown",
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: "🔙 ወደ ዋናው ምናሌ ተመለስ", callback_data: "cancel_flow" }],
+        ],
+      },
+    });
   }
 
   async _showStats(chatId) {
