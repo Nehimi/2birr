@@ -946,7 +946,15 @@ class TwoBirrBot {
       const cleanPhone = text.trim().replace(/\s+/g, "");
       const user = await User.findOne({ phone: cleanPhone });
       if (!user) {
-        return this.bot.sendMessage(chatId, "❌ በዛ ስልክ ቁጥር የተመዘገበ የለቡና አካውንት አልተገኘም። እባክዎ እንደገና ይሞክሩ ወይም /start ብለው ይመዝገቡ።");
+        return this.bot.sendMessage(chatId, "❌ በዚህ ስልክ ቁጥር የተመዘገበ የለቡና አካውንት አልተገኘም። እባክዎ እንደገና ይሞክሩ ወይም /start ብለው ይመዝገቡ።");
+      }
+
+      const existingLink = await TelegramLink.findOne({ userId: user._id });
+      if (existingLink && String(existingLink.telegramId) !== String(telegramId)) {
+        return this.bot.sendMessage(
+          chatId,
+          "⚠️ ይህ ስልክ ቁጥር አስቀድሞ ከሌላ የቴሌግራም አካውንት ጋር ተገናኝቷል! እባክዎ የእርስዎን ትክክለኛ ስልክ ቁጥር ያስገቡ።"
+        );
       }
       await TelegramLink.findOneAndUpdate(
         { telegramId },
