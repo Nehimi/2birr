@@ -4,7 +4,7 @@ function escapeMarkdown(text) {
 
 /**
  * Sends a newly uploaded web deposit screenshot directly to Telegram admin channel/group
- * and/or admin IDs with Approve/Reject inline buttons, without saving any files to server disk.
+ * and/or admin IDs with Approve/Reject inline buttons, using in-memory Blob streaming without writing to server disk.
  * No-ops gracefully when TELEGRAM_TOKEN is not configured.
  */
 export async function notifyTelegramDeposit({ deposit, user, fileBuffer, fileName }) {
@@ -30,7 +30,7 @@ export async function notifyTelegramDeposit({ deposit, user, fileBuffer, fileNam
 
   const caption = [
     "📸 *ከድረ-ገጽ (Website) የተላከ አዲስ የክፍያ ምስል*",
-    `👤 ተጠቃሚ፡ *${escapeMarkdown(user.fullName)}* (${escapeMarkdown(user.email)})`,
+    `👤 ተጠቃሚ፡ *${escapeMarkdown(user.fullName)}*`,
     `📱 ስልክ፡ ${escapeMarkdown(user.phone || "-")}`,
     `💵 መጠን፡ *${deposit.amount} ብር*`,
     `💳 የክፍያ ዘዴ፡ ${escapeMarkdown(deposit.paymentMethod)}`,
