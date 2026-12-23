@@ -96,6 +96,7 @@ class TwoBirrBot {
         { command: "wallet", description: "💰 የኪስ ቦርሳ እና ክፍያ" },
         { command: "winners", description: "🏆 የቅርብ ጊዜ አሸናፊዎች" },
         { command: "rules", description: "📜 የዕጣ ህጎች እና ደንቦች" },
+        { command: "reset", description: "🔑 የሚስጥር ቁጥር መቀየሪያ" },
         { command: "clear", description: "🧹 የውይይት ታሪክ አጽዳ" },
       ])
       .catch(() => {});
@@ -177,6 +178,7 @@ class TwoBirrBot {
           [{ text: "📸 የክፍያ ምስል ይጫኑ (Submit Deposit)", callback_data: "user_submit_deposit" }],
           [{ text: "💸 ገንዘብ ማውጣት (Withdraw)", callback_data: "user_withdraw" }],
           [{ text: "💰 የኪስ ቦርሳ (My Wallet)", callback_data: "user_wallet" }],
+          [{ text: "🔑 የሚስጥር ቁጥር መቀየሪያ", callback_data: "user_reset_pass" }],
           [{ text: "🔓 አካውንት አላቅቅ (Unlink Account)", callback_data: "user_unlink" }],
         ],
       },
@@ -562,6 +564,15 @@ class TwoBirrBot {
       await this._showRules(msg.chat.id);
     });
 
+    this.bot.onText(/^\/reset/, async (msg) => {
+      const link = await TelegramLink.findOne({ telegramId: String(msg.from.id) }).populate("userId");
+      if (!link?.userId) {
+        return this.bot.sendMessage(msg.chat.id, "🔗 እባክዎ መጀመሪያ አካውንትዎን ያገናኙ (/start)።");
+      }
+      this.userState.set(msg.chat.id, { action: "reset_password", userId: link.userId._id });
+      return this.bot.sendMessage(msg.chat.id, "🔑 አዲሱን የሚስጥር ቁጥር (Password) ያስገቡ (ቢያንስ 6 ፊደላት)፡");
+    });
+
     this.bot.onText(/^\/clear/, async (msg) => {
       await this._cleanHistory(msg.chat.id, msg.message_id, msg.from.id);
     });
@@ -696,6 +707,13 @@ class TwoBirrBot {
       return this.bot.sendMessage(chatId, "🔓 የለቡና አካውንትዎ ተላቆአል።", {
         reply_markup: this.menus.userUnlinked,
       });
+    }
+
+    if (data === "user_reset_pass") {
+      const link = await TelegramLink.findOne({ telegramId }).populate("userId");
+      if (!link?.userId) return this.sendStartMenu(chatId, from.id);
+      this.userState.set(chatId, { action: "reset_password", userId: link.userId._id });
+      return this.bot.sendMessage(chatId, "🔑 አዲሱን የሚስጥር ቁጥር (Password) ያስገቡ (ቢያንስ 6 ፊደላት)፡");
     }
 
     if (data === "user_wallet") {
@@ -964,8 +982,22 @@ class TwoBirrBot {
       this.userState.delete(chatId);
       return this.bot.sendMessage(
         chatId,
-        `✅ አካውንትዎ ተሳክቶ ተገናኝቷል! 👤 *${escapeMarkdown(user.fullName)}* (${user.phone})\n💰 የኪס ቦርሳ ቀሪ ሂሳብ፡ *${user.walletBalance} ብር*`,
+        `✅ አካውንትዎ ተሳክቶ ተገናኝቷል! 👤 *${escapeMarkdown(user.fullName)}* (${user.phone})\n💰 የኪስ ቦርሳ ቀሪ ሂሳብ፡ *${user.walletBalance} ብር*`,
         { parse_mode: "Markdown", reply_markup: this.menus.userLinked }
+      );
+    }
+
+    if (uState.action === "reset_password") {
+      if (text.length < 6) {
+        return this.bot.sendMessage(chatId, "❌ የሚስጥር ቁጥሩ ቢያንስ 6 ፊደላት መሆን አለበት። እንደገና ያስገቡ፡");
+      }
+      const passwordHash = await bcrypt.hash(text, 10);
+      await User.findByIdAndUpdate(uState.userId, { passwordHash });
+      this.userState.delete(chatId);
+      return this.bot.sendMessage(
+        chatId,
+        "✅ የሚስጥር ቁጥርዎ (Password) በተሳካ ሁኔታ ተቀይሯል! አሁን በአዲሱ የሚስጥር ቁጥርዎ መግባት ይችላሉ።",
+        { reply_markup: this.menus.userLinked }
       );
     }
 
