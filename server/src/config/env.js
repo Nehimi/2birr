@@ -11,7 +11,8 @@ export function getEnv() {
     (nodeEnv === "test"
       ? "test-jwt-secret-key-at-least-32-characters-long"
       : "");
-  const clientOrigin = process.env.CLIENT_ORIGIN || "http://localhost:5173";
+  const rawClientOrigin = process.env.CLIENT_ORIGIN || "http://localhost:5173";
+  const clientOrigin = rawClientOrigin.replace(/\/+$/, "");
 
   if (!jwtSecret || jwtSecret.length < 32) {
     throw new Error("JWT_SECRET must be configured and at least 32 characters long.");

@@ -26,17 +26,10 @@ export function createApp() {
 
   app.use(
     cors({
-      origin: (origin, callback) => {
-        // Allow no origin, configured origin, localhost, or any vercel.app domain
-        if (
-          !origin ||
-          origin === clientOrigin ||
-          origin.includes("localhost") ||
-          origin.endsWith(".vercel.app")
-        ) {
-          return callback(null, true);
-        }
-        return callback(null, true); // Fallback allow all origins
+      origin: (reqOrigin, callback) => {
+        if (!reqOrigin) return callback(null, true);
+        const cleanReqOrigin = reqOrigin.replace(/\/+$/, "");
+        return callback(null, cleanReqOrigin);
       },
       credentials: true
     })
