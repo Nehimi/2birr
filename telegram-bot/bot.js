@@ -1341,43 +1341,45 @@ class TwoBirrBot {
     const filter = openOnly ? { status: "OPEN" } : {};
     const draws = await Draw.find(filter).sort({ createdAt: -1 }).limit(10);
     if (!draws.length) {
-      return this.bot.sendMessage(chatId, openOnly ? "🎰 No open draws right now." : "🎰 No draws found.");
-    }
-
-    if (!openOnly) {
-      const lines = draws
-        .map(
-          (d) =>
-            `🎰 *${d.title}* [${d.status}]\n💵 Ticket: ${d.ticketPrice} ETB | 🏆 Prize: ${d.prizeAmount} ETB | 🎟️ Sold: ${d.ticketsSold}/${d.maxTickets}${d.winningNumber !== null ? ` | ⭐ Winner: #${d.winningNumber}` : ""}`
-        )
-        .join("\n\n");
-      return this.bot.sendMessage(chatId, lines, { parse_mode: "Markdown" });
+      return this.bot.sendMessage(chatId, openOnly ? "🎰 አሁን ክፍት የሆኑ የዕድል መደቦች የሉም። እባክዎ ቆይተው ይመለሱ!" : "🎰 ምንም የዕድል መደቦች አልተገኙም።");
     }
 
     const link = telegramId ? await TelegramLink.findOne({ telegramId }) : null;
+
     for (const d of draws) {
+      const bar = this._progressBar(d.ticketsSold, d.maxTickets);
       const text = [
-        `🎰 *${d.title}*`,
-        `💵 Ticket: *${d.ticketPrice} ETB* | 🏆 Prize: *${d.prizeAmount} ETB*`,
-        `🔢 Numbers: ${d.minNumber}–${d.maxNumber} | 🎟️ Sold: ${d.ticketsSold}/${d.maxTickets}`,
-      ].join("\n");
+        `☕️🎰 **${escapeMarkdown(d.title)}** 🎰☕️`,
+        d.description ? `📝 _${escapeMarkdown(d.description)}_` : "",
+        "",
+        `🏆 **የሽልማት መጠን:** ${d.prizeAmount} ብር`,
+        `🎟️ **የአንድ ቲኬት ዋጋ:** ${d.ticketPrice} ብር`,
+        `🔢 **የቁጥር ወሰን:** #${d.minNumber} – #${d.maxNumber}`,
+        "",
+        `📊 **የቲኬት ሁኔታ:** ${bar}`,
+        `🎟️ የተሸጠ፡ **${d.ticketsSold} / ${d.maxTickets}** ቲኬቶች`,
+      ].filter(Boolean).join("\n");
 
       const reply_markup = link
         ? {
             inline_keyboard: [
               [
-                { text: "🎯 Pick Number", callback_data: `pick_draw:${d._id}` },
-                { text: "⚡ Quick Pick", callback_data: `quick_draw:${d._id}` },
+                { text: `🎯 ቁጥር ይምረጡ (#${d.minNumber}–#${d.maxNumber})`, callback_data: `pick_draw:${d._id}` },
+                { text: `⚡ በዘፈቀደ ምረጥ (${d.ticketPrice} ብር)`, callback_data: `quick_draw:${d._id}` },
               ],
             ],
           }
         : undefined;
 
-      await this.bot.sendMessage(chatId, text, { parse_mode: "Markdown", reply_markup });
+      if (fs.existsSync(BANNER_PATH)) {
+        await this.bot.sendPhoto(chatId, BANNER_PATH, { caption: text, parse_mode: "Markdown", reply_markup });
+      } else {
+        await this.bot.sendMessage(chatId, text, { parse_mode: "Markdown", reply_markup });
+      }
     }
 
-    if (!link) {
-      await this.bot.sendMessage(chatId, "💡 Link your ለቡና (Lebuna) account to buy tickets directly here!", {
+    if (!link && openOnly) {
+      await this.bot.sendMessage(chatId, "💡 ለመጫወት እና ቲኬት ለመቁረጥ እባክዎ መጀመሪያ አካውንትዎን ያገናኙ!", {
         reply_markup: this.menus.userUnlinked,
       });
     }
@@ -1386,7 +1388,7 @@ class TwoBirrBot {
   async _sendNumberGrid(chatId, drawId, page = 0, editMessageId = null) {
     const draw = await Draw.findById(drawId);
     if (!draw || draw.status !== "OPEN") {
-      return this.bot.sendMessage(chatId, "⚠️ This draw is no longer open.");
+      return this.bot.sendMessage(chatId, "⚠️ ይህ የዕድል መደብ አሁን ክፍት አይደለም።");
     }
 
     const takenDocs = await Ticket.find({ drawId: draw._id }).select("selectedNumber -_id");
@@ -1417,15 +1419,21 @@ class TwoBirrBot {
 
     const navRow = [];
     if (safePage > 0) {
-      navRow.push({ text: "⬅️ Prev", callback_data: `grid_page:${draw._id}:${safePage - 1}` });
+      navRow.push({ text: "⬅️ ወደ ኋላ", callback_data: `grid_page:${draw._id}:${safePage - 1}` });
     }
-    navRow.push({ text: `⚡ Quick Pick`, callback_data: `quick_draw:${draw._id}` });
+    navRow.push({ text: `⚡ በዘፈቀደ ምረጥ`, callback_data: `quick_draw:${draw._id}` });
     if (safePage < totalPages - 1) {
-      navRow.push({ text: "Next ➡️", callback_data: `grid_page:${draw._id}:${safePage + 1}` });
+      navRow.push({ text: "ቀጣይ ➡️", callback_data: `grid_page:${draw._id}:${safePage + 1}` });
     }
     rows.push(navRow);
 
-    const text = `🎯 *${draw.title}*\n💵 Ticket: *${draw.ticketPrice} ETB* | 🏆 Prize: *${draw.prizeAmount} ETB*\nShowing numbers *${startNum}–${endNum}* (Page ${safePage + 1}/${totalPages})\nTap a number below (❌ = taken) or type a number:`;
+    const text = [
+      `🎯 **${escapeMarkdown(draw.title)}**`,
+      `🏆 **የሽልማት መጠን:** ${draw.prizeAmount} ብር  |  💵 **የቲኬት ዋጋ:** ${draw.ticketPrice} ብር`,
+      `🔢 ከ ቁጥር **#${startNum}** እስከ **#${endNum}** በማሳየት ላይ (ገጽ ${safePage + 1}/${totalPages})`,
+      "",
+      "ከታች ካሉት ክፍት ቁጥሮች አንዱን ይምረጡ (❌ = የተያዘ ቁጥር) ወይም ቁጥሩን በጽሁፍ ይላኩልን፡",
+    ].join("\n");
 
     if (editMessageId) {
       return this.bot.editMessageText(text, {
