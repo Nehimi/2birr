@@ -599,20 +599,16 @@ class TwoBirrBot {
     const chatId = message.chat.id;
     const telegramId = String(from.id);
 
+    await this.bot.answerCallbackQuery(query.id).catch(() => {});
+
     if (data === "check_membership") {
       const isMember = await this.checkMembership(telegramId, true);
       if (isMember) {
-        await this.bot.answerCallbackQuery(query.id, { text: "✅ እናመሰግናለን! ቻናሎቹን ተቀላቅለዋል።", show_alert: true }).catch(() => {});
         return this.sendStartMenu(chatId, from.id);
       } else {
-        return this.bot.answerCallbackQuery(query.id, {
-          text: "⚠️ እባክዎ መጀመሪያ ሁለቱንም ቻናሎች (@liddonotes እና @TheDevOffice) ይቀላቀሉ!",
-          show_alert: true,
-        }).catch(() => {});
+        return this.bot.sendMessage(chatId, "⚠️ እባክዎ መጀመሪያ ሁለቱንም ቻናሎች (@liddonotes እና @TheDevOffice) ይቀላቀሉ!").catch(() => {});
       }
     }
-
-    await this.bot.answerCallbackQuery(query.id).catch(() => {});
 
     // ── Admin Deposit Approve / Reject (works in DM or @tibeb_pre_engineering) ──
     if (data.startsWith("approve_dep:") || data.startsWith("reject_dep:")) {
