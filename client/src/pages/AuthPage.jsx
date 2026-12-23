@@ -43,7 +43,7 @@ export default function AuthPage() {
               setError("");
             }}
           >
-            ግባ (Sign In)
+            ግባ
           </button>
           <button
             type="button"
@@ -53,7 +53,7 @@ export default function AuthPage() {
               setError("");
             }}
           >
-            አካውንት ፍጠር (Register)
+            አካውንት ፍጠር
           </button>
         </div>
 
@@ -77,7 +77,7 @@ export default function AuthPage() {
           )}
 
           <div className="field">
-            <label htmlFor="phone">ስልክ ቁጥር (Phone Number)</label>
+            <label htmlFor="phone">ስልክ ቁጥር</label>
             <input
               id="phone"
               type="tel"
@@ -92,7 +92,7 @@ export default function AuthPage() {
           </div>
 
           <div className="field">
-            <label htmlFor="password">የሚስጥር ቁጥር (Password)</label>
+            <label htmlFor="password">የሚስጥር ቁጥር</label>
             <input
               id="password"
               type="password"
