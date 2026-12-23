@@ -14,7 +14,6 @@ export default function InstallPwaBanner() {
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
 
-    // Show banner after a short delay for smooth UX
     const timer = setTimeout(() => {
       setShowBanner(true);
     }, 1500);
@@ -34,7 +33,7 @@ export default function InstallPwaBanner() {
       }
       setShowBanner(false);
     } else {
-      alert("ለእርስዎ ብራውዘር አፕሊኬሽኑን ለመጫን፦ ከብራውዘርዎ ሜኑ (ከላይ በቀኝ ያሉትን ሦስት ነጥቦች ⠇) በመጫን 'Add to Home Screen' ወይም 'Install App' የሚለውን ይምረጡ!");
+      alert("አፕሊኬሽኑን ለመጫን፦ ከብራውዘርዎ ሜኑ (ከላይ በቀኝ ያሉትን ሦስት ነጥቦች ⠇) በመጫን 'Add to Home Screen' ወይም 'Install App' የሚለውን ይምረጡ!");
     }
   };
 
@@ -55,28 +54,29 @@ export default function InstallPwaBanner() {
       alignItems: "center",
       justifyContent: "space-between",
       gap: "16px",
-      maxWidth: "380px",
+      width: "360px",
+      maxWidth: "calc(100vw - 48px)",
       animation: "slideUp 0.3s ease"
     }}>
-      <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0, flex: 1 }}>
         <div style={{
           background: "linear-gradient(135deg, #054e3d 0%, #076d54 100%)",
           color: "white",
-          width: "48px",
-          height: "48px",
-          borderRadius: "14px",
+          width: "44px",
+          height: "44px",
+          borderRadius: "12px",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          fontSize: "1.5rem",
+          fontSize: "1.4rem",
           boxShadow: "0 4px 12px rgba(5,78,61,0.3)",
           flexShrink: 0
         }}>
           ☕
         </div>
-        <div>
-          <strong style={{ fontSize: "0.95rem", display: "block", color: "var(--text)" }}>ለቡና (Lebuna) አፕ ይጫኑ!</strong>
-          <span style={{ fontSize: "0.8rem", color: "var(--muted)" }}>ስልክ ላይ እንደ App ይሠራል — ፈጣን ጨዋታ!</span>
+        <div style={{ minWidth: 0 }}>
+          <strong style={{ fontSize: "0.9rem", display: "block", color: "var(--text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>ለቡና (Lebuna) አፕ</strong>
+          <span style={{ fontSize: "0.78rem", color: "var(--muted)", display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>ስልክ ላይ እንደ App ይሠራል!</span>
         </div>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
@@ -88,14 +88,16 @@ export default function InstallPwaBanner() {
             color: "white",
             border: "none",
             borderRadius: "10px",
-            padding: "8px 14px",
+            padding: "8px 16px",
             fontWeight: 600,
             fontSize: "0.85rem",
             cursor: "pointer",
             display: "flex",
             alignItems: "center",
             gap: "6px",
-            boxShadow: "0 4px 12px rgba(16,185,129,0.3)"
+            whiteSpace: "nowrap",
+            boxShadow: "0 4px 12px rgba(16,185,129,0.3)",
+            flexShrink: 0
           }}
         >
           <Download size={15} /> ጫን
@@ -103,7 +105,7 @@ export default function InstallPwaBanner() {
         <button
           type="button"
           onClick={() => setShowBanner(false)}
-          style={{ background: "transparent", border: "none", color: "var(--muted)", cursor: "pointer", padding: "4px" }}
+          style={{ background: "transparent", border: "none", color: "var(--muted)", cursor: "pointer", padding: "4px", flexShrink: 0 }}
           title="ዝጋ"
         >
           <X size={18} />
