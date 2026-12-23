@@ -420,18 +420,7 @@ class TwoBirrBot {
   }
 
   async _saveTelegramPhoto(fileId) {
-    const fileLink = await this.bot.getFileLink(fileId);
-    const response = await fetch(fileLink);
-    if (!response.ok) {
-      throw new Error(`Failed to download Telegram photo: ${response.status}`);
-    }
-    const buffer = Buffer.from(await response.arrayBuffer());
-    const ext = path.extname(new URL(fileLink).pathname) || ".jpg";
-    const rand = Math.random().toString(16).slice(2, 10);
-    const filename = `dep_tg_${Date.now()}_${rand}${ext}`;
-    const fullPath = path.join(UPLOADS_DIR, filename);
-    fs.writeFileSync(fullPath, buffer);
-    return { filename, fullPath, screenshotUrl: `/uploads/deposits/${filename}` };
+    return { fileId, screenshotUrl: `telegram-file:${fileId}` };
   }
 
   async _broadcastWinnerAnnouncement(draw, winnerUser, winningTicket) {
@@ -1178,15 +1167,20 @@ class TwoBirrBot {
         ],
       };
 
-      const filename = path.basename(dep.screenshotUrl || "");
-      const localPath = path.join(UPLOADS_DIR, filename);
-      if (filename && fs.existsSync(localPath)) {
-        await this.bot.sendPhoto(chatId, localPath, { caption, parse_mode: "Markdown", reply_markup: keyboard });
+      const fileId = dep.screenshotUrl && dep.screenshotUrl.startsWith("telegram-file:") ? dep.screenshotUrl.replace("telegram-file:", "") : null;
+      if (fileId) {
+        await this.bot.sendPhoto(chatId, fileId, { caption, parse_mode: "Markdown", reply_markup: keyboard });
       } else {
-        await this.bot.sendMessage(chatId, caption, {
-          parse_mode: "Markdown",
-          reply_markup: keyboard,
-        });
+        const filename = path.basename(dep.screenshotUrl || "");
+        const localPath = path.join(UPLOADS_DIR, filename);
+        if (filename && fs.existsSync(localPath)) {
+          await this.bot.sendPhoto(chatId, localPath, { caption, parse_mode: "Markdown", reply_markup: keyboard });
+        } else {
+          await this.bot.sendMessage(chatId, caption, {
+            parse_mode: "Markdown",
+            reply_markup: keyboard,
+          });
+        }
       }
     }
   }
