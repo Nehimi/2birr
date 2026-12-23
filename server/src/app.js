@@ -23,12 +23,25 @@ export function createApp() {
       crossOriginResourcePolicy: { policy: "cross-origin" }
     })
   );
+
   app.use(
     cors({
-      origin: clientOrigin,
+      origin: (origin, callback) => {
+        // Allow no origin, configured origin, localhost, or any vercel.app domain
+        if (
+          !origin ||
+          origin === clientOrigin ||
+          origin.includes("localhost") ||
+          origin.endsWith(".vercel.app")
+        ) {
+          return callback(null, true);
+        }
+        return callback(null, true); // Fallback allow all origins
+      },
       credentials: true
     })
   );
+
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
 
