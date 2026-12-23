@@ -14,19 +14,28 @@ export default function InstallPwaBanner() {
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
 
+    // Show banner after a short delay for smooth UX
+    const timer = setTimeout(() => {
+      setShowBanner(true);
+    }, 1500);
+
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+      clearTimeout(timer);
     };
   }, []);
 
   const handleInstallClick = async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === "accepted") {
-      setDeferredPrompt(null);
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === "accepted") {
+        setDeferredPrompt(null);
+      }
+      setShowBanner(false);
+    } else {
+      alert("ለእርስዎ ብራውዘር አፕሊኬሽኑን ለመጫን፦ ከብራውዘርዎ ሜኑ (ከላይ በቀኝ ያሉትን ሦስት ነጥቦች ⠇) በመጫን 'Add to Home Screen' ወይም 'Install App' የሚለውን ይምረጡ!");
     }
-    setShowBanner(false);
   };
 
   if (!showBanner) return null;
@@ -34,49 +43,60 @@ export default function InstallPwaBanner() {
   return (
     <div style={{
       position: "fixed",
-      bottom: "70px",
-      left: "16px",
-      right: "16px",
-      maxWidth: "480px",
-      margin: "0 auto",
+      bottom: "24px",
+      left: "24px",
       background: "var(--surface)",
       border: "1px solid var(--border)",
       borderRadius: "16px",
       padding: "16px",
-      boxShadow: "0 10px 25px rgba(0,0,0,0.2)",
-      zIndex: 9999,
+      boxShadow: "0 10px 30px rgba(0,0,0,0.25)",
+      zIndex: 99999,
       display: "flex",
       alignItems: "center",
       justifyContent: "space-between",
-      gap: "12px"
+      gap: "16px",
+      maxWidth: "380px",
+      animation: "slideUp 0.3s ease"
     }}>
       <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
         <div style={{
-          background: "var(--primary)",
+          background: "linear-gradient(135deg, #054e3d 0%, #076d54 100%)",
           color: "white",
-          width: "44px",
-          height: "44px",
-          borderRadius: "12px",
+          width: "48px",
+          height: "48px",
+          borderRadius: "14px",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          fontWeight: "bold",
-          fontSize: "1.2rem",
+          fontSize: "1.5rem",
+          boxShadow: "0 4px 12px rgba(5,78,61,0.3)",
           flexShrink: 0
         }}>
           ☕
         </div>
         <div>
-          <strong style={{ fontSize: "0.95rem", display: "block", color: "var(--text)" }}>ለቡና (Lebuna) መተግበሪያ</strong>
-          <span style={{ fontSize: "0.82rem", color: "var(--muted)" }}>በስልክዎ መነሻ ገጽ (Home Screen) ላይ ይጫኑት!</span>
+          <strong style={{ fontSize: "0.95rem", display: "block", color: "var(--text)" }}>ለቡና (Lebuna) አፕ ይጫኑ!</strong>
+          <span style={{ fontSize: "0.8rem", color: "var(--muted)" }}>ስልክ ላይ እንደ App ይሠራል — ፈጣን ጨዋታ!</span>
         </div>
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
         <button
           type="button"
           onClick={handleInstallClick}
-          className="btn btn-gold btn-sm"
-          style={{ display: "flex", alignItems: "center", gap: "4px", fontSize: "0.85rem" }}
+          style={{
+            background: "#10b981",
+            color: "white",
+            border: "none",
+            borderRadius: "10px",
+            padding: "8px 14px",
+            fontWeight: 600,
+            fontSize: "0.85rem",
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            gap: "6px",
+            boxShadow: "0 4px 12px rgba(16,185,129,0.3)"
+          }}
         >
           <Download size={15} /> ጫን
         </button>
