@@ -110,8 +110,7 @@ class TwoBirrBot {
     return CONFIG.ADMINS.has(String(telegramId));
   }
 
-  async checkMembership(telegramId, ignoreAdmin = false) {
-    if (!ignoreAdmin && this.isAdmin(telegramId)) return true;
+  async checkMembership(telegramId) {
     const channels = CONFIG.TARGET_CHANNELS || ["@liddonotes", "@TheDevOffice"];
     for (const channelId of channels) {
       try {
@@ -611,11 +610,19 @@ class TwoBirrBot {
     await this.bot.answerCallbackQuery(query.id).catch(() => {});
 
     if (data === "check_membership") {
-      const isMember = await this.checkMembership(telegramId, true);
+      const isMember = await this.checkMembership(telegramId);
       if (isMember) {
         return this.sendStartMenu(chatId, from.id);
       } else {
         return this.bot.sendMessage(chatId, "⚠️ እባክዎ መጀመሪያ ሁለቱንም ቻናሎች (@liddonotes እና @TheDevOffice) ይቀላቀሉ!").catch(() => {});
+      }
+    }
+
+    // Enforce channel membership on all user menu interactions
+    if (data.startsWith("user_") || data.startsWith("pick_draw:") || data.startsWith("quick_draw:") || data.startsWith("buy_num:")) {
+      const isMember = await this.checkMembership(telegramId);
+      if (!isMember) {
+        return this.sendMembershipPrompt(chatId);
       }
     }
 
