@@ -419,4 +419,44 @@ router.get("/audit-events", async (_req, res, next) => {
   }
 });
 
+// --- USER MANAGEMENT (BLOCK / SUSPEND USER) ---
+router.get("/users", async (_req, res, next) => {
+  try {
+    const users = await User.find({ role: { $ne: "admin" } }).sort({ createdAt: -1 }).limit(100);
+    return res.status(200).json({ items: users });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post("/users/:userId/toggle-status", async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.userId)) {
+      return next(new AppError(404, ErrorCodes.RESOURCE_NOT_FOUND, "User not found."));
+    }
+
+    const user = await User.findById(req.params.userId);
+    if (!user || user.role === "admin") {
+      return next(new AppError(404, ErrorCodes.RESOURCE_NOT_FOUND, "User not found or is admin."));
+    }
+
+    const newStatus = user.status === "active" ? "suspended" : "active";
+    user.status = newStatus;
+    await user.save();
+
+    await recordAudit({
+      actorId: req.user._id,
+      action: newStatus === "suspended" ? "USER_SUSPENDED" : "USER_ACTIVATED",
+      targetType: "User",
+      targetId: user._id,
+      requestId: req.requestId,
+      metadata: { phone: user.phone, newStatus }
+    });
+
+    return res.status(200).json({ user });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 export default router;

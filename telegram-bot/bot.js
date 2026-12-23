@@ -1056,13 +1056,17 @@ class TwoBirrBot {
       });
 
       const user = await User.findById(userId);
+      const isMatched = String(withdrawal.accountInfo).replace(/\D/g, "") === String(user.phone).replace(/\D/g, "");
+      const matchBadge = isMatched ? "✅ ስልክ ቁጥሩ ይጣጣማል (Auto-Matched)" : "⚠️ የተለየ ስልክ ቁጥር (Different Account)";
+
       const caption = [
         "💸 *አዲስ የገንዘብ ማውጣት ጥያቄ (Withdrawal)*",
-        `👤 ተጠቃሚ፡ *${escapeMarkdown(user.fullName)}* (${escapeMarkdown(user.email)})`,
-        `📱 ስልክ፡ ${escapeMarkdown(user.phone)}`,
+        `👤 ተጠቃሚ፡ *${escapeMarkdown(user.fullName)}*`,
+        `📱 የተመዘገበ ስልክ፡ *${escapeMarkdown(user.phone)}*`,
         `💵 መጠን፡ *${escapeMarkdown(withdrawal.amount)} ብር*`,
         `💳 ዘዴ፡ ${escapeMarkdown(withdrawal.payoutMethod)}`,
-        `🏦 አካውንት፡ \`${escapeMarkdown(withdrawal.accountInfo)}\``,
+        `🏦 የማውጫ አካውንት፡ \`${escapeMarkdown(withdrawal.accountInfo)}\``,
+        `🔍 የማጣሪያ ሁኔታ፡ *${matchBadge}*`,
         `🆔 ማውጫ ID: \`${escapeMarkdown(withdrawal._id)}\``,
       ].join("\n");
 

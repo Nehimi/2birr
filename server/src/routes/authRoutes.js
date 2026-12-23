@@ -50,7 +50,7 @@ router.post("/register", async (req, res, next) => {
 
     const existingPhone = await User.findOne({ phone });
     if (existingPhone) {
-      return next(new AppError(409, ErrorCodes.DUPLICATE_EMAIL, "ይህ ስልክ ቁጥር አስቀድሞ ተመዝግቧል።"));
+      return next(new AppError(409, ErrorCodes.DUPLICATE_EMAIL, "⚠️ ይህ ስልክ ቁጥር አስቀድሞ ተመዝግቧል። እባክዎ በስልክ ቁጥርዎ ይግቡ ወይም ሌላ ስልክ ቁጥር ያስገቡ።"));
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
